@@ -17,6 +17,8 @@ import tempfile  # noqa: E402
 
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="route-media-")
 
+from datetime import datetime, timezone  # noqa: E402
+
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -41,7 +43,8 @@ def database():
     with SessionLocal() as db:
         for phone, role in [("600000001", Role.admin), ("600000002", Role.superviseur),
                             ("600000003", Role.agent), ("600000004", Role.agent)]:
-            u = User(phone=phone, full_name=role.value, role=role, password_hash=hash_password("motdepasse"))
+            u = User(phone=phone, full_name=role.value, role=role, password_hash=hash_password("motdepasse"),
+                     consent_telemetry_at=datetime.now(timezone.utc))
             u.voice_preference = VoicePreference(enabled_categories=[])
             db.add(u)
         db.commit()

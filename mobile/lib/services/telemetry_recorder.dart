@@ -18,6 +18,9 @@ class TelemetryRecorder {
 
   static const Duration flushEvery = Duration(seconds: 60);
 
+  /// Faux tant que le conducteur n'a pas accepté le partage de ses trajets : rien n'est enregistré.
+  bool enabled = false;
+
   Map<String, dynamic>? _trip;
   StreamSubscription<UserAccelerometerEvent>? _accelSub;
   Timer? _timer;
@@ -30,6 +33,7 @@ class TelemetryRecorder {
   String? get tripId => _trip?['id'] as String?;
 
   Future<void> startTrip(int axisId) async {
+    if (!enabled) return;
     _trip = {
       'id': const Uuid().v4(),
       'axis_id': axisId,
@@ -159,7 +163,7 @@ class TelemetryRecorder {
         try {
           await api.sendTelemetry(batch.trip, batch.points);
         } on ApiException catch (e) {
-          if (e.status == 404 || e.status == 403 || e.status == 422) {
+          if (e.status == 404 || e.status == 403 || e.status == 422 || e.status == 451) {
             await store.ackBatch(batch); // lot invalide : on le jette pour ne pas bloquer la file
             continue;
           }

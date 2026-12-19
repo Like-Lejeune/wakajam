@@ -50,3 +50,58 @@ class ReportStatus(str, enum.Enum):
     confirme = "confirme"
     expire = "expire"
     infirme = "infirme"
+
+
+# --- Monétisation ------------------------------------------------------------
+
+
+class OrgType(str, enum.Enum):
+    flotte = "flotte"            # agence de voyage, transporteur, livraison
+    assureur = "assureur"
+    partenaire = "partenaire"    # station-service, restaurant, hôtel, garage
+    institution = "institution"  # ministère, commune, ONG, bailleur
+    integrateur = "integrateur"  # client de l'API de données
+
+
+class MemberRole(str, enum.Enum):
+    proprietaire = "proprietaire"
+    gestionnaire = "gestionnaire"
+    chauffeur = "chauffeur"
+
+
+class PlanAudience(str, enum.Enum):
+    particulier = "particulier"
+    organisation = "organisation"
+
+
+class SubscriptionStatus(str, enum.Enum):
+    active = "active"
+    expiree = "expiree"
+    annulee = "annulee"
+
+
+class PaymentStatus(str, enum.Enum):
+    en_attente = "en_attente"
+    reussi = "reussi"
+    echoue = "echoue"
+
+
+class Feature(str, enum.Enum):
+    """Droits d'accès. Les alertes de sécurité ne sont JAMAIS un droit payant."""
+
+    # Gratuit pour tous
+    alertes_securite = "alertes_securite"
+    signalements = "signalements"
+    hors_ligne_un_axe = "hors_ligne_un_axe"
+    # Premium conducteur
+    hors_ligne_tous_axes = "hors_ligne_tous_axes"
+    alertes_selon_vitesse = "alertes_selon_vitesse"
+    musique = "musique"
+    detection_fatigue = "detection_fatigue"
+    historique_trajets = "historique_trajets"
+    score_conduite = "score_conduite"
+    # Organisations
+    tableau_de_bord_flotte = "tableau_de_bord_flotte"
+    lieux_partenaires = "lieux_partenaires"
+    acces_api = "acces_api"
+    rapports_donnees = "rapports_donnees"

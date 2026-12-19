@@ -38,7 +38,14 @@ class _AxesScreenState extends State<AxesScreen> {
     try {
       _remote = await s.api.listAxes();
       _offline = false;
-      // Le réseau est là : on envoie ce qui attend depuis les derniers trajets
+      // Le réseau est là : on synchronise le choix de partage, puis on envoie ce qui attend
+      final consent = await s.store.loadTelemetryConsent();
+      s.recorder.enabled = consent ?? false;
+      if (consent != null) {
+        try {
+          await s.api.putConsents(telemetry: consent);
+        } catch (_) {}
+      }
       s.recorder.flush();
     } catch (e) {
       _offline = true;

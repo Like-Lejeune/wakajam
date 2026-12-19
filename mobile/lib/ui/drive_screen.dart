@@ -61,11 +61,46 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
+  /// Au premier départ, on demande l'accord pour partager les trajets. La réponse est gardée.
+  Future<void> _ensureConsentAsked() async {
+    final s = widget.services;
+    var consent = await s.store.loadTelemetryConsent();
+    if (consent == null && mounted) {
+      consent = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (context) => AlertDialog(
+              title: const Text('Aider à améliorer la carte ?'),
+              content: const Text(
+                'WakaJam peut enregistrer votre trajet, uniquement sur les axes de voyage et jamais en ville : '
+                'position, vitesse, freinages et secousses. Ces données servent, regroupées et rendues anonymes, '
+                'à repérer les dangers et à garder la carte à jour pour tous.\n\n'
+                'Le guidage et les alertes fonctionnent pareil si vous refusez. '
+                'Vous pouvez changer d\'avis dans les préférences.',
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Non merci')),
+                FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('J\'accepte')),
+              ],
+            ),
+          ) ??
+          false;
+      await s.store.saveTelemetryConsent(consent);
+      try {
+        await s.api.putConsents(telemetry: consent);
+      } catch (_) {
+        // Sans réseau : le choix est gardé sur le téléphone et envoyé à la prochaine connexion.
+      }
+    }
+    s.recorder.enabled = consent ?? false;
+  }
+
   Future<void> _toggle() async {
     try {
       if (_trip.running) {
         await _trip.stop();
       } else {
+        await _ensureConsentAsked();
         await _trip.start();
       }
     } catch (e) {

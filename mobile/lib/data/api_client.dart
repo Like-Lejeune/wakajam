@@ -121,4 +121,25 @@ class ApiClient {
     await _check(r);
     return (_decode(r) as List).map((e) => e as Map<String, dynamic>).toList();
   }
+
+  Future<void> putConsents({bool? telemetry, bool? scoreSharing}) async {
+    final r = await _http
+        .put(
+          _u('/me/consents'),
+          headers: await _headers(json: true),
+          body: jsonEncode({
+            if (telemetry != null) 'telemetry': telemetry,
+            if (scoreSharing != null) 'score_sharing': scoreSharing,
+          }),
+        )
+        .timeout(_timeout);
+    await _check(r);
+  }
+
+  /// Droits du compte (gratuit, premium, flotte…), pour adapter l'interface.
+  Future<Set<String>> entitlements() async {
+    final r = await _http.get(_u('/me/entitlements'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    return ((_decode(r) as Map)['features'] as List).map((e) => e as String).toSet();
+  }
 }

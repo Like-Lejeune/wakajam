@@ -22,5 +22,20 @@ class Settings(BaseSettings):
     max_video_mb: int = 4096
     media_token_minutes: int = 120
 
+    # Données : la trace d'un trajet n'est acceptée qu'avec le consentement du conducteur
+    require_telemetry_consent: bool = True
+
+    # Paiements mobile money
+    # « simulation » valide les paiements sans argent réel : à désactiver en production.
+    payments_simulation: bool = True
+    public_api_url: str = "http://localhost:8000"  # pour les URL de rappel des fournisseurs
+    # MTN MoMo (API Collection) — https://momodeveloper.mtn.com
+    momo_base_url: str = "https://sandbox.momodeveloper.mtn.com"
+    momo_target_environment: str = "sandbox"  # en production : mtncameroon
+    momo_currency: str = "EUR"  # le bac à sable n'accepte que l'EUR ; production : XAF
+    momo_subscription_key: str = ""
+    momo_api_user: str = ""
+    momo_api_key: str = ""
+
 
 settings = Settings()

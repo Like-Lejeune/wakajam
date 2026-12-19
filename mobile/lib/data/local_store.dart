@@ -198,4 +198,19 @@ class LocalStore {
     if (rows.isEmpty) return const VoicePrefs();
     return VoicePrefs.fromJson(jsonDecode(rows.first['value'] as String) as Map<String, dynamic>);
   }
+
+  /// Choix du conducteur sur le partage de ses trajets : null tant qu'il n'a pas répondu.
+  Future<bool?> loadTelemetryConsent() async {
+    final rows = await (await db).query('kv', where: 'key = ?', whereArgs: ['telemetry_consent']);
+    if (rows.isEmpty) return null;
+    return rows.first['value'] == 'true';
+  }
+
+  Future<void> saveTelemetryConsent(bool value) async {
+    await (await db).insert(
+      'kv',
+      {'key': 'telemetry_consent', 'value': value ? 'true' : 'false'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
 }

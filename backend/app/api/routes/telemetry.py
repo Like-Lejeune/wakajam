@@ -47,6 +47,9 @@ def telemetry_batch(
     user: User = Depends(get_current_user),
 ):
     """Lot de points d'un trajet. Rejouable sans doublon (même trajet, même instant)."""
+    if settings.require_telemetry_consent and user.consent_telemetry_at is None:
+        # 451 : l'application jette le lot au lieu de le renvoyer en boucle
+        raise HTTPException(451, "Partage des trajets non autorisé par le conducteur")
     t = body.trip
     if db.get(Axis, t.axis_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Axe introuvable")

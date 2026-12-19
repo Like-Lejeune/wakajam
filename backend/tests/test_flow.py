@@ -81,7 +81,7 @@ def test_parcours_complet(client, admin, superviseur, agent, agent2):
 
 
 def test_zone_avec_debut_et_fin(client, agent):
-    axis_id = client.get("/axes", headers=agent).json()[0]["id"]
+    axis_id = next(a["id"] for a in client.get("/axes", headers=agent).json() if a["code"] == "YDE-DLA")
     r = client.post("/annotations", headers=agent, json={
         "axis_id": axis_id, "category": "village",
         "lon": 10.6, "lat": 3.827, "end_lon": 10.5, "end_lat": 3.8213,

@@ -10,7 +10,7 @@ pyjwt==2.*
 bcrypt==4.*
 defusedxml==0.7.*
 python-multipart==0.0.*
+httpx==0.28.*
 
 # Tests
 pytest==8.*
-httpx==0.28.*

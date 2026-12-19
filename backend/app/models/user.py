@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Boolean, Enum, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -18,6 +19,12 @@ class User(Base, TimestampMixin):
     password_hash: Mapped[str | None] = mapped_column(String(255))  # agents et admins
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     language: Mapped[str] = mapped_column(String(5), default="fr")
+
+    # Consentements (horodatés ; None = pas donné ou retiré)
+    # Trace des trajets sur les axes, pour améliorer la carte (données agrégées et anonymisées)
+    consent_telemetry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Partage du score de conduite avec un assureur ou l'employeur (flotte), au cas par cas
+    consent_score_sharing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     voice_preference: Mapped["VoicePreference"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
