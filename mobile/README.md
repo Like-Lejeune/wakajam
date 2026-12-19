@@ -1,0 +1,83 @@
+# WakaJam — application mobile (v0.2, Flutter, Android)
+
+Guidage vocal hors ligne sur un axe : position sur l'axe (point kilométrique), sens de circulation,
+annonces adaptées à la vitesse, contrôle de la limite, préférences de lecture.
+
+## Créer le projet
+
+Le dossier contient seulement `lib/`, `test/` et `pubspec.yaml`. Générer d'abord la partie Android :
+
+```bash
+cd mobile
+flutter create --project-name wakajam --org cm.wakajam --platforms android .
+flutter pub get
+flutter test                      # tests de la localisation et du moteur d'alertes
+```
+
+`flutter create .` ne remplace pas les fichiers existants de `lib/` ni `pubspec.yaml`.
+Supprimer le `test/widget_test.dart` qu'il génère (il cible l'application d'exemple).
+
+## Permissions Android
+
+Dans `android/app/src/main/AndroidManifest.xml`, au-dessus de `<application>` :
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+
+<queries>
+    <intent>
+        <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+</queries>
+```
+
+Pendant le développement, avec une API en `http://` (sans HTTPS), ajouter sur `<application>` :
+`android:usesCleartextTraffic="true"`. À retirer pour la version publiée.
+
+Dans `android/app/build.gradle`, mettre `minSdkVersion 23` au minimum (requis par le stockage chiffré).
+
+## Lancer sur un téléphone
+
+```bash
+flutter run --dart-define=API_URL=http://192.168.1.20:8000   # IP du PC qui fait tourner l'API
+```
+
+Sur le téléphone : vérifier qu'une voix française est installée (Réglages → Synthèse vocale), et
+désactiver l'optimisation de batterie pour l'application sur les Tecno, Infinix et Itel, sinon le
+système peut couper le guidage écran éteint.
+
+## Organisation
+
+| Fichier | Rôle |
+| --- | --- |
+| `lib/domain/axis_locator.dart` | Projection GPS → PK, détection « sur l'axe » (60 à 120 m), sens de circulation |
+| `lib/domain/alert_engine.dart` | Quoi annoncer et quand : 300 m à 50 km/h, 800 m à 100 km/h ; limite en vigueur ; excès de vitesse |
+| `lib/domain/phrases.dart` | Phrases lues par le guide |
+| `lib/domain/voice_prefs.dart` | Préférences : niveau de détail et catégories (dangers toujours lus) |
+| `lib/services/trip_controller.dart` | GPS en service de premier plan + localisation + alertes + voix |
+| `lib/services/voice_service.dart` | File de lecture vocale, priorité aux alertes de sécurité, silence 10 min |
+| `lib/data/` | API, jeton chiffré, paquets hors ligne et préférences dans SQLite |
+| `lib/ui/` | Connexion, liste des axes, écran de conduite, préférences |
+
+## Remontée des données (v0.2)
+
+- **Trace du trajet** : un point par seconde, enregistré seulement sur l'axe (rien en ville), avec la vitesse, la précision, le pic d'accélération (chocs) et la décélération (freinages). Les points vont d'abord dans SQLite, puis partent par lots de 500 toutes les minutes ; sans réseau, ils attendent. Le serveur ignore les doublons si un lot est renvoyé.
+- **Signaler** : bouton sur l'écran de conduite (nid-de-poule, chaussée dégradée, accident, véhicule en panne, obstacle, autre danger). Le signalement est mis en file et envoyé dès que possible.
+- **Signalements des autres conducteurs** : téléchargés au démarrage puis toutes les 5 minutes, annoncés comme les annotations (« Attention, camion en panne dans 500 mètres. Signalé par plusieurs conducteurs. »). Après le passage, l'écran demande s'ils sont toujours là.
+
+| Fichier | Rôle |
+| --- | --- |
+| `lib/services/telemetry_recorder.dart` | Enregistrement, accéléromètre, file d'envoi des points et signalements |
+| `lib/data/local_store.dart` | Tables `trips`, `pending_points`, `pending_reports` (migration automatique de la base locale) |
+
+## Limites de cette version
+
+- Les commandes vocales (« répète », « prochain danger ») sont des boutons ; la reconnaissance vocale viendra ensuite.
+- Un vote « toujours là ? » fait sans réseau est abandonné (pas de file pour les votes).
+- Le GPS en arrière-plan passe par le service de premier plan de `geolocator`. Si un modèle de téléphone coupe quand même le guidage, on passera au module natif Kotlin prévu.
