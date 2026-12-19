@@ -11,6 +11,7 @@
 | [`backend/`](backend/README.md) | API : comptes et rôles, axes découpés en tronçons, annotations avec validation, vidéos de relevé, traces GPS, signalements, paquets hors ligne | FastAPI, PostgreSQL + PostGIS, Alembic |
 | [`admin/`](admin/README.md) | Administration : annotation sur carte et sur vidéo, validation, axes, comptes | React, Vite, TypeScript, MapLibre |
 | [`mobile/`](mobile/README.md) | Application conducteur : guidage vocal hors ligne, alertes selon la vitesse, signalements, remontée des traces | Flutter (Android) |
+| [`brand/`](brand/README.md) | Logo (piste C), icônes, couleurs, polices, règles d'usage | SVG, PNG |
 | `docker-compose.yml` | PostGIS et Redis pour le développement | Docker |
 
 ## Démarrer en local

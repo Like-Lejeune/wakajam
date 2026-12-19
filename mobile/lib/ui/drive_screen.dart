@@ -4,6 +4,7 @@ import '../app_services.dart';
 import '../domain/models.dart';
 import '../domain/voice_prefs.dart';
 import '../services/trip_controller.dart';
+import 'theme.dart';
 
 /// Écran de conduite : gros chiffres, peu d'interactions.
 class DriveScreen extends StatefulWidget {
@@ -242,12 +243,12 @@ class _LimitSign extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFD32F2F), width: 10),
+        border: Border.all(color: WakaColors.laterite, width: 10),
       ),
       alignment: Alignment.center,
       child: Text(
         limit?.toString() ?? '?',
-        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.black),
+        style: const TextStyle(fontFamily: 'Sora', fontSize: 32, fontWeight: FontWeight.w800, color: WakaColors.asphalte),
       ),
     );
   }

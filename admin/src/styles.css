@@ -1,14 +1,23 @@
 :root {
-  --bg: #f6f7f9;
+  /* Charte WakaJam */
+  --foret: #0E5A3A;
+  --foret-sombre: #0A4029;
+  --laterite: #C4521C;
+  --balise: #F2B705;
+  --asphalte: #1D2321;
+  --brume: #F6F4EE;
+  --gris-route: #5B625F;
+
+  --bg: var(--brume);
   --surface: #ffffff;
-  --text: #1c2330;
-  --muted: #667085;
-  --border: #d9dde3;
-  --primary: #0b6e4f;
+  --text: var(--asphalte);
+  --muted: var(--gris-route);
+  --border: #D9D6CC;
+  --primary: var(--foret);
   --primary-text: #ffffff;
-  --danger: #c0392b;
-  --warning-bg: #fff4e0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --danger: var(--laterite);
+  --warning-bg: #FDF3D3;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
   color: var(--text);
   background: var(--bg);
@@ -16,7 +25,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1, h2, h3 { margin: 0 0 0.5rem; }
+h1, h2, h3 { margin: 0 0 0.5rem; font-family: Sora, Inter, sans-serif; font-weight: 700; letter-spacing: -0.01em; }
 h2 { font-size: 1.35rem; }
 h3 { font-size: 1.05rem; }
 a { color: var(--primary); }
@@ -25,7 +34,7 @@ a { color: var(--primary); }
 .small { font-size: 0.85rem; }
 .error { color: var(--danger); }
 .warning { background: var(--warning-bg); padding: 0.5rem; border-radius: 6px; }
-.hint { background: #eef6f2; padding: 0.6rem; border-radius: 6px; }
+.hint { background: #E3EFE8; padding: 0.6rem; border-radius: 6px; }
 .center { min-height: 100vh; display: grid; place-items: center; }
 
 button {
@@ -38,6 +47,7 @@ button {
 }
 button:disabled { opacity: 0.55; cursor: default; }
 button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+button.primary:hover:not(:disabled) { background: var(--foret-sombre); }
 button.danger { color: var(--danger); border-color: var(--danger); }
 button.link { border: none; background: none; color: var(--primary); padding: 0.2rem 0.4rem; }
 button.link.danger { color: var(--danger); }
@@ -115,3 +125,7 @@ td.actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
 .sync { border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.75rem; }
 .sync summary { cursor: pointer; font-size: 0.9rem; }
 .sync[open] { display: flex; flex-direction: column; gap: 0.5rem; }
+
+.brand-logo { height: 26px; display: block; }
+.login-logo { height: 44px; align-self: center; margin-bottom: 0.25rem; }
+.topbar { border-bottom: 3px solid var(--foret); }

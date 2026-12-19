@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import logo from "./assets/wakajam-logo.svg";
 import { useAuth } from "./auth/AuthContext";
 import { ROLE_LABELS, isReviewer } from "./categories";
 import AxesPage from "./pages/AxesPage";
@@ -17,7 +18,7 @@ export default function App() {
   return (
     <div className="layout">
       <header className="topbar">
-        <strong>WakaJam</strong>
+        <img src={logo} alt="WakaJam" className="brand-logo" />
         <nav>
           <NavLink to="/axes">Axes</NavLink>
           {isReviewer(user.role) && <NavLink to="/validation">Validation</NavLink>}

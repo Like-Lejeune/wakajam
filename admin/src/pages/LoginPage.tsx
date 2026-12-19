@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import logo from "../assets/wakajam-logo.svg";
 import { useAuth } from "../auth/AuthContext";
 
 export default function LoginPage() {
@@ -24,6 +25,7 @@ export default function LoginPage() {
   return (
     <div className="center">
       <form className="card login" onSubmit={onSubmit}>
+        <img src={logo} alt="WakaJam" className="login-logo" />
         <h1>Administration</h1>
         <label>
           Téléphone

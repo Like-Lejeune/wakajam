@@ -11,11 +11,18 @@ Le dossier contient seulement `lib/`, `test/` et `pubspec.yaml`. Générer d'abo
 cd mobile
 flutter create --project-name wakajam --org cm.wakajam --platforms android .
 flutter pub get
+dart run flutter_launcher_icons   # icône WakaJam (adaptative sur Android)
 flutter test                      # tests de la localisation et du moteur d'alertes
 ```
 
 `flutter create .` ne remplace pas les fichiers existants de `lib/` ni `pubspec.yaml`.
 Supprimer le `test/widget_test.dart` qu'il génère (il cible l'application d'exemple).
+
+## Charte
+
+Thème dans `lib/ui/theme.dart` (Forêt, Latérite, Balise, Asphalte, Brume). Polices Sora et Inter embarquées dans
+`assets/fonts/` (licence SIL OFL, fichiers de licence à côté) : l'application n'a besoin d'aucune connexion pour les afficher.
+Logo et icône dans `assets/brand/`, produits par `brand/scripts/make_logos.py`.
 
 ## Permissions Android
 

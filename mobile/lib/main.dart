@@ -3,16 +3,17 @@ import 'package:flutter/material.dart';
 import 'app_services.dart';
 import 'ui/axes_screen.dart';
 import 'ui/login_screen.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final services = AppServices.create();
   final loggedIn = await services.auth.token() != null;
-  runApp(RouteGuideApp(services: services, loggedIn: loggedIn));
+  runApp(WakaJamApp(services: services, loggedIn: loggedIn));
 }
 
-class RouteGuideApp extends StatelessWidget {
-  const RouteGuideApp({super.key, required this.services, required this.loggedIn});
+class WakaJamApp extends StatelessWidget {
+  const WakaJamApp({super.key, required this.services, required this.loggedIn});
 
   final AppServices services;
   final bool loggedIn;
@@ -22,12 +23,8 @@ class RouteGuideApp extends StatelessWidget {
     return MaterialApp(
       title: 'WakaJam',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF0B6E4F), useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: const Color(0xFF0B6E4F),
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: buildWakaTheme(Brightness.light),
+      darkTheme: buildWakaTheme(Brightness.dark),
       home: loggedIn ? AxesScreen(services: services) : LoginScreen(services: services),
     );
   }

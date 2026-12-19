@@ -53,8 +53,21 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('WakaJam',
-                    style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
+                Image.asset(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? 'assets/brand/wakajam-logo-sombre.png'
+                      : 'assets/brand/wakajam-logo.png',
+                  height: 56,
+                  semanticLabel: 'WakaJam',
+                ),
+                const SizedBox(height: 8),
+                Text('Voyager en paix',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      letterSpacing: 2,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.primary,
+                    )),
                 const SizedBox(height: 32),
                 TextField(
                   controller: _phone,
