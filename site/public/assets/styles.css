@@ -1,0 +1,34 @@
+/* WakaJam — site vitrine. Polices Sora et Inter (licence OFL), servies en local. */
+@font-face{font-family:Sora;src:url(fonts/Sora-Bold.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:Sora;src:url(fonts/Sora-ExtraBold.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:Inter;src:url(fonts/Inter-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url(fonts/Inter-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Inter;src:url(fonts/Inter-SemiBold.woff2) format("woff2");font-weight:600 700;font-display:swap}
+body{margin:0;background:#F6F4EE}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+.wj-tab:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #F2B705;outline-offset:3px}
+.wj-skip{position:absolute;left:-9999px;top:8px;background:#F2B705;color:#1D2321;padding:10px 16px;border-radius:10px;z-index:10}
+.wj-skip:focus{left:8px}
+a{color:#0E5A3A}a:hover{color:#0A4129}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+@keyframes wjdash{to{stroke-dashoffset:-36}}
+@keyframes wjpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes wjring{from{r:9px;opacity:.7}to{r:22px;opacity:0}}
+@keyframes wjin{from{opacity:0;transform:translateY(-10px)}}
+.wj-dash{animation:wjdash .7s linear infinite}
+@keyframes wjdash2{to{stroke-dashoffset:-104}}
+.wj-dash-slow{animation:wjdash2 2.4s linear infinite}
+.wj-over{animation:wjpulse .8s ease-in-out infinite}
+.wj-ring{animation:wjring 1.4s ease-out infinite}
+.wj-in{animation:wjin .45s ease-out}
+@keyframes wjscene{from{opacity:0;transform:translateY(16px) scale(.96);filter:blur(6px)}}
+.wj-sa{animation:wjscene .6s cubic-bezier(.2,.8,.2,1)}
+.wj-sb{animation:wjscene2 .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes wjscene2{from{opacity:0;transform:translateY(16px) scale(.96);filter:blur(6px)}}
+@media (prefers-reduced-motion: reduce){.wj-dash,.wj-dash-slow,.wj-over,.wj-ring,.wj-in,.wj-sa,.wj-sb{animation:none}}
+.cmp{border-collapse:separate;border-spacing:0;overflow:clip}
+.cmp tbody tr:last-child th,.cmp tbody tr:last-child td{border-bottom:0}
+details[open] .chev{transform:rotate(45deg)}
