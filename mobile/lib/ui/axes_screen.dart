@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../app_services.dart';
+import '../data/api_client.dart';
 import '../data/local_store.dart';
 import '../domain/models.dart';
 import 'drive_screen.dart';
 import 'login_screen.dart';
 import 'preferences_screen.dart';
+import 'verify_phone_screen.dart';
 
 /// Liste des axes : téléchargement des paquets hors ligne et départ.
 class AxesScreen extends StatefulWidget {
@@ -23,6 +25,7 @@ class _AxesScreenState extends State<AxesScreen> {
   bool _loading = true;
   bool _offline = false;
   final Set<int> _downloading = {};
+  Account? _account;
 
   AppServices get s => widget.services;
 
@@ -47,6 +50,9 @@ class _AxesScreenState extends State<AxesScreen> {
         } catch (_) {}
       }
       s.recorder.flush();
+      try {
+        _account = await s.api.me();
+      } catch (_) {}
     } catch (e) {
       _offline = true;
       if (await s.auth.token() == null && mounted) return _logout();
@@ -81,7 +87,10 @@ class _AxesScreenState extends State<AxesScreen> {
   Future<void> _logout() async {
     await s.auth.clear();
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LoginScreen(services: s)));
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => LoginScreen(api: s.api, onSignedIn: (c) => openHome(c, s))),
+      (_) => false,
+    );
   }
 
   void _toast(String msg) {
@@ -105,7 +114,39 @@ class _AxesScreenState extends State<AxesScreen> {
               MaterialPageRoute(builder: (_) => PreferencesScreen(services: s)),
             ),
           ),
-          IconButton(tooltip: 'Déconnexion', icon: const Icon(Icons.logout), onPressed: _logout),
+          PopupMenuButton<String>(
+            tooltip: 'Menu',
+            onSelected: (v) async {
+              if (v == 'verifier') {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => VerifyPhoneScreen(api: s.api)),
+                );
+                _refresh();
+              } else if (v == 'deconnexion') {
+                _logout();
+              }
+            },
+            itemBuilder: (_) => [
+              if (_account != null)
+                PopupMenuItem(
+                  enabled: false,
+                  child: Text('${_account!.fullName ?? ''}\n${_account!.phone}'.trim()),
+                ),
+              PopupMenuItem(
+                value: 'verifier',
+                enabled: _account?.phoneVerified != true,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(_account?.phoneVerified == true ? Icons.verified : Icons.phone_callback_outlined),
+                  title: Text(_account?.phoneVerified == true ? 'Numéro vérifié' : 'Vérifier mon numéro'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'deconnexion',
+                child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout), title: Text('Déconnexion')),
+              ),
+            ],
+          ),
         ],
       ),
       body: RefreshIndicator(
@@ -153,4 +194,12 @@ class _AxesScreenState extends State<AxesScreen> {
             ),
     );
   }
+}
+
+/// Après connexion : liste des axes, sans retour possible vers l'écran de connexion.
+void openHome(BuildContext context, AppServices services) {
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => AxesScreen(services: services)),
+    (_) => false,
+  );
 }

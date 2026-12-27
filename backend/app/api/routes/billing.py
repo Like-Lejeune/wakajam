@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.phone import InvalidPhone, normalize_phone, phone_variants
 from app.api.deps import get_current_user
 from app.db.base import get_db
 from app.models import Payment, Plan, Subscription, User
@@ -126,6 +127,19 @@ def checkout(body: CheckoutIn, db: Session = Depends(get_db), user: User = Depen
     return _payment_out(db, p, provider.instructions)
 
 
+def _verify_payer_phone(db: Session, p: Payment) -> None:
+    """Un paiement mobile money validé depuis le numéro du compte prouve qu'on détient ce numéro."""
+    payer = db.get(User, p.payer_user_id)
+    if payer is None or payer.phone_verified_at:
+        return
+    try:
+        same = normalize_phone(p.phone) in phone_variants(payer.phone)
+    except InvalidPhone:
+        same = False
+    if same:
+        payer.phone_verified_at = datetime.now(timezone.utc)
+
+
 def _refresh(db: Session, p: Payment) -> None:
     """Relit le statut chez le fournisseur ; active l'abonnement une seule fois en cas de succès."""
     if p.status != PaymentStatus.en_attente or not p.external_ref:
@@ -142,6 +156,7 @@ def _refresh(db: Session, p: Payment) -> None:
                            organization_id=p.organization_id)
         p.status = PaymentStatus.reussi
         p.subscription_id = sub.id
+        _verify_payer_phone(db, p)
         p.completed_at = datetime.now(timezone.utc)
     elif res.status == "failed":
         p.status = PaymentStatus.echoue

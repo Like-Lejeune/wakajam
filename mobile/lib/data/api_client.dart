@@ -17,6 +17,45 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Vérification de numéro par bip en cours.
+class BipCheck {
+  BipCheck({required this.checkId, required this.secret, required this.phone, required this.bipNumber, this.simulation = false});
+
+  factory BipCheck.fromJson(Map<String, dynamic> j) => BipCheck(
+        checkId: j['check_id'] as String,
+        secret: j['secret'] as String,
+        phone: j['phone'] as String,
+        bipNumber: j['bip_number'] as String,
+        simulation: j['simulation'] as bool? ?? false,
+      );
+
+  final String checkId;
+  final String secret;
+
+  /// Numéro à partir duquel biper (celui du compte).
+  final String phone;
+
+  /// Numéro WakaJam à biper.
+  final String bipNumber;
+
+  /// Serveur de démonstration : le bip peut être simulé.
+  final bool simulation;
+}
+
+class Account {
+  Account({required this.phone, required this.fullName, required this.phoneVerified});
+
+  factory Account.fromJson(Map<String, dynamic> j) => Account(
+        phone: j['phone'] as String,
+        fullName: j['full_name'] as String?,
+        phoneVerified: j['phone_verified_at'] != null,
+      );
+
+  final String phone;
+  final String? fullName;
+  final bool phoneVerified;
+}
+
 class ApiClient {
   ApiClient({required this.baseUrl, required this.auth, http.Client? client})
       : _http = client ?? http.Client();
@@ -52,16 +91,70 @@ class ApiClient {
     throw ApiException(r.statusCode, message);
   }
 
-  Future<void> login(String phone, String password) async {
+  Future<Map<String, dynamic>> _publicPost(String path, Map<String, dynamic> body) async {
     final r = await _http
-        .post(
-          _u('/auth/login'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'phone': phone, 'password': password}),
-        )
+        .post(_u(path), headers: {'Content-Type': 'application/json'}, body: jsonEncode(body))
         .timeout(_timeout);
     await _check(r);
-    await auth.saveToken((_decode(r) as Map)['access_token'] as String);
+    return (_decode(r) as Map).cast<String, dynamic>();
+  }
+
+  Future<void> login(String phone, String password) async {
+    final body = await _publicPost('/auth/login', {'phone': phone, 'password': password});
+    await auth.saveToken(body['access_token'] as String);
+  }
+
+  /// Inscription libre : nom, numéro, mot de passe, conditions acceptées.
+  /// Le numéro sera vérifié plus tard (bip ou paiement mobile money).
+  Future<void> register({required String phone, required String fullName, required String password}) async {
+    final body = await _publicPost('/auth/register', {
+      'phone': phone,
+      'full_name': fullName,
+      'password': password,
+      'accept_terms': true,
+    });
+    await auth.saveToken(body['access_token'] as String);
+  }
+
+  /// Compte connecté : nom, numéro, numéro vérifié ou non.
+  Future<Account> me() async {
+    final r = await _http.get(_u('/auth/me'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    return Account.fromJson((_decode(r) as Map).cast<String, dynamic>());
+  }
+
+  /// Vérifier son numéro : renvoie le numéro WakaJam à biper.
+  Future<BipCheck> startPhoneVerification() async {
+    final r = await _http.post(_u('/me/phone/verify'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    return BipCheck.fromJson((_decode(r) as Map).cast<String, dynamic>());
+  }
+
+  /// Mot de passe oublié, étape 1 : bip depuis le numéro du compte.
+  Future<BipCheck> startPasswordBip(String phone) async =>
+      BipCheck.fromJson(await _publicPost('/auth/password/bip', {'phone': phone}));
+
+  /// `en_attente`, `confirmee`, `expiree` ou `utilisee`.
+  Future<String> bipState(BipCheck check) async {
+    final r = await _http
+        .get(_u('/auth/bip/${check.checkId}', {'secret': check.secret}))
+        .timeout(_timeout);
+    await _check(r);
+    return (_decode(r) as Map)['state'] as String;
+  }
+
+  /// Serveur de démonstration seulement : fait comme si le bip avait été reçu.
+  Future<String> simulateBip(BipCheck check) async =>
+      (await _publicPost('/auth/bip/${check.checkId}/simulate', {'secret': check.secret}))['state'] as String;
+
+  /// Mot de passe oublié, étape 2 : après le bip.
+  Future<void> resetPassword({required BipCheck check, required String newPassword}) async {
+    final body = await _publicPost('/auth/password/reset', {
+      'check_id': check.checkId,
+      'secret': check.secret,
+      'new_password': newPassword,
+    });
+    await auth.saveToken(body['access_token'] as String);
   }
 
   Future<List<AxisSummary>> listAxes() async {

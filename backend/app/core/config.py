@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     # Données : la trace d'un trajet n'est acceptée qu'avec le consentement du conducteur
     require_telemetry_consent: bool = True
 
+    # Vérification du numéro par « bip » (appel non décroché vers le numéro WakaJam)
+    bip_number: str = ""  # numéro affiché aux utilisateurs, celui de la puce de la passerelle
+    bip_gateway_token: str = ""  # secret partagé avec l'application passerelle ; vide = passerelle coupée
+    bip_ttl_minutes: int = 10
+    bip_max_per_hour: int = 10
+    # Permet de confirmer un bip sans appel (tests, démonstration) : jamais en production
+    bip_simulation: bool = False
+    terms_version: str = "2027-01"
+
     # Paiements mobile money
     # « simulation » valide les paiements sans argent réel : à désactiver en production.
     payments_simulation: bool = True

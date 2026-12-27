@@ -87,7 +87,7 @@ export default function VehiclesPage() {
         </p>
       )}
       <p className="muted small">
-        Le chauffeur doit avoir un compte WakaJam (application ou ce site) avec ce numéro. Il devient chauffeur de la flotte et
+        Le chauffeur doit avoir un compte WakaJam avec ce numéro, vérifié par un bip depuis l'application. Il devient chauffeur de la flotte et
         reçoit le premium tant que l'abonnement est actif.
       </p>
 

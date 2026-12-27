@@ -3,7 +3,7 @@ from app.models.billing import Organization, OrganizationMember, Payment, Plan, 
 from app.models.road import Axis, Segment
 from app.models.survey import SurveyTrackPoint, SurveyVideo
 from app.models.telemetry import Report, ReportVote, TrackPoint, Trip
-from app.models.user import User, VoicePreference
+from app.models.user import PhoneCheck, User, VoicePreference
 
 __all__ = [
     "Annotation",
@@ -12,6 +12,7 @@ __all__ = [
     "Organization",
     "OrganizationMember",
     "Payment",
+    "PhoneCheck",
     "Plan",
     "Segment",
     "Subscription",

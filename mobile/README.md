@@ -88,3 +88,23 @@ système peut couper le guidage écran éteint.
 - Les commandes vocales (« répète », « prochain danger ») sont des boutons ; la reconnaissance vocale viendra ensuite.
 - Un vote « toujours là ? » fait sans réseau est abandonné (pas de file pour les votes).
 - Le GPS en arrière-plan passe par le service de premier plan de `geolocator`. Si un modèle de téléphone coupe quand même le guidage, on passera au module natif Kotlin prévu.
+
+## Connexion et inscription
+
+- **Créer un compte** : nom et prénom, numéro, mot de passe et acceptation des conditions (résumé consultable). Aucun code à attendre.
+- **Se connecter** avec son numéro, quelle que soit son écriture (`+237 699…`, `699 00 11 22`…).
+- **Mot de passe oublié** : l'application affiche le numéro WakaJam à biper (bouton « Biper maintenant »). L'appel est coupé tout de suite, donc gratuit. Dès que le bip est reçu, on choisit le nouveau mot de passe.
+- **Menu → Vérifier mon numéro** : même bip. C'est nécessaire pour être ajouté à la flotte de son employeur. Un paiement mobile money depuis son numéro vérifie aussi le compte.
+
+Le bouton « Biper maintenant » ouvre le composeur (paquet `url_launcher`). Dans `android/app/src/main/AndroidManifest.xml`, ajouter dans `<manifest>` :
+
+```xml
+<queries>
+  <intent>
+    <action android:name="android.intent.action.DIAL" />
+    <data android:scheme="tel" />
+  </intent>
+</queries>
+```
+
+Sur un serveur de démonstration (`BIP_SIMULATION=true`), un bouton permet de simuler le bip.

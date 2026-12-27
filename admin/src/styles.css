@@ -171,3 +171,11 @@ a.button.primary { background: var(--primary); border-color: var(--primary); col
   .page table td, .page table th { white-space: nowrap; }
   .page table td[colspan] { white-space: normal; min-width: 260px; }
 }
+
+.bip { background: #E3EFE8; border-radius: 10px; padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.bip p { margin: 0; }
+.bip-number { font-family: Sora, Inter, sans-serif; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.04em; }
+.spinner { display: inline-block; width: 0.8em; height: 0.8em; border: 2px solid var(--primary); border-right-color: transparent; border-radius: 50%; animation: tourne 0.8s linear infinite; vertical-align: -0.1em; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.login .check { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.85rem; }
+.login .check input { margin-top: 0.2rem; }

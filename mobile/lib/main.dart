@@ -25,7 +25,7 @@ class WakaJamApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildWakaTheme(Brightness.light),
       darkTheme: buildWakaTheme(Brightness.dark),
-      home: loggedIn ? AxesScreen(services: services) : LoginScreen(services: services),
+      home: loggedIn ? AxesScreen(services: services) : LoginScreen(api: services.api, onSignedIn: (c) => openHome(c, services)),
     );
   }
 }

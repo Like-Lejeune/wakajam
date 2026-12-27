@@ -23,6 +23,15 @@ import type {
   Vehicle,
 } from "./types";
 
+export interface BipCheck {
+  check_id: string;
+  secret: string;
+  phone: string;
+  bip_number: string;
+  expires_in: number;
+  simulation: boolean;
+}
+
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 const TOKEN_KEY = "wakajam_admin_token";
@@ -99,8 +108,16 @@ export const api = {
   login: (phone: string, password: string) =>
     request<{ access_token: string }>("POST", "/auth/login", { phone, password }),
   me: () => request<User>("GET", "/auth/me"),
-  register: (body: { phone: string; full_name: string; password: string }) =>
+  register: (body: { phone: string; full_name: string; password: string; accept_terms: boolean }) =>
     request<{ access_token: string }>("POST", "/auth/register", body),
+  passwordBip: (phone: string) => request<BipCheck>("POST", "/auth/password/bip", { phone }),
+  bipState: (c: BipCheck) =>
+    request<{ state: "en_attente" | "confirmee" | "expiree" | "utilisee" }>(
+      "GET", `/auth/bip/${c.check_id}?secret=${encodeURIComponent(c.secret)}`),
+  simulateBip: (c: BipCheck) =>
+    request<{ state: string }>("POST", `/auth/bip/${c.check_id}/simulate`, { secret: c.secret }),
+  resetPassword: (body: { check_id: string; secret: string; new_password: string }) =>
+    request<{ access_token: string }>("POST", "/auth/password/reset", body),
 
   listUsers: () => request<User[]>("GET", "/users"),
   createUser: (body: { phone: string; full_name: string | null; role: Role; password: string }) =>
