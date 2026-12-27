@@ -337,13 +337,13 @@ class _LoginScreenState extends State<LoginScreen> {
           _passwordField('Nouveau mot de passe'),
         ],
         const SizedBox(height: 4),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
           children: [
             TextButton(
               onPressed: _busy || _resendLeft > 0 ? null : _sendCode,
               child: Text(_resendLeft > 0 ? 'Renvoyer le code (${_resendLeft}s)' : 'Renvoyer le code'),
             ),
-            const Spacer(),
             TextButton(
               onPressed: _busy
                   ? null

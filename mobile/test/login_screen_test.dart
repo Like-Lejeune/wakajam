@@ -50,6 +50,13 @@ void main() {
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
+  /// Fait défiler jusqu'à l'élément avant de le toucher (le formulaire peut dépasser l'écran).
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f);
+    await tester.pump();
+    await tester.tap(f);
+  }
+
   testWidgets('inscription : identification puis code SMS', (tester) async {
     await open(tester, (r) async {
       if (r.url.path == '/auth/code') {
@@ -62,7 +69,7 @@ void main() {
 
     // Numéro invalide et nom manquant : rien n'est envoyé
     await tester.enterText(field('Numéro de téléphone'), '12345');
-    await tester.tap(find.text('Recevoir le code par SMS'));
+    await tap(tester, find.text('Recevoir le code par SMS'));
     await tester.pump();
     expect(find.text('Indiquez votre nom et votre prénom'), findsOneWidget);
     expect(calls, isEmpty);
@@ -70,13 +77,13 @@ void main() {
     await tester.enterText(field('Nom et prénom'), 'Awa Bello');
     await tester.enterText(field('Numéro de téléphone'), '+237 677 12 34 56');
     await tester.enterText(field('Choisissez un mot de passe'), 'motdepasse');
-    await tester.tap(find.text('Recevoir le code par SMS'));
+    await tap(tester, find.text('Recevoir le code par SMS'));
     await tester.pump();
     expect(find.textContaining('Acceptez les conditions'), findsOneWidget);
     expect(calls, isEmpty);
 
-    await tester.tap(find.byType(Checkbox));
-    await tester.tap(find.text('Recevoir le code par SMS'));
+    await tap(tester, find.byType(Checkbox));
+    await tap(tester, find.text('Recevoir le code par SMS'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.text('Vérifier votre numéro'), findsOneWidget);
     expect(find.textContaining('677 12 34 56'), findsOneWidget);
@@ -105,8 +112,8 @@ void main() {
     await tester.enterText(field('Nom et prénom'), 'Awa Bello');
     await tester.enterText(field('Numéro de téléphone'), '677123456');
     await tester.enterText(field('Choisissez un mot de passe'), 'motdepasse');
-    await tester.tap(find.byType(Checkbox));
-    await tester.tap(find.text('Recevoir le code par SMS'));
+    await tap(tester, find.byType(Checkbox));
+    await tap(tester, find.text('Recevoir le code par SMS'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Code à 6 chiffres'), '000000');
     await tester.pumpAndSettle();
@@ -123,7 +130,7 @@ void main() {
     });
     await tester.enterText(field('Numéro de téléphone'), '+237 699 00 11 22');
     await tester.enterText(field('Mot de passe'), 'secret');
-    await tester.tap(find.text('Se connecter'));
+    await tap(tester, find.text('Se connecter'));
     await tester.pumpAndSettle();
     expect(signedIn, isTrue);
   });
@@ -138,14 +145,14 @@ void main() {
       expect(jsonDecode(r.body), {'phone': '699001122', 'code': '654321', 'new_password': 'nouveau-mdp'});
       return json({'access_token': 'jeton'});
     });
-    await tester.tap(find.text('Mot de passe oublié'));
+    await tap(tester, find.text('Mot de passe oublié'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Numéro de téléphone'), '699001122');
-    await tester.tap(find.text('Recevoir le code par SMS'));
+    await tap(tester, find.text('Recevoir le code par SMS'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     await tester.enterText(field('Code à 6 chiffres'), '654321');
     await tester.enterText(field('Nouveau mot de passe'), 'nouveau-mdp');
-    await tester.tap(find.text('Changer le mot de passe'));
+    await tap(tester, find.text('Changer le mot de passe'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(signedIn, isTrue);
   });
