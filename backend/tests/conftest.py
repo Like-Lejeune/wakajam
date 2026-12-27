@@ -13,6 +13,7 @@ if not TEST_URL:
     pytest.skip("TEST_DATABASE_URL non défini", allow_module_level=True)
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-0123456789")
+os.environ["OTP_DEBUG"] = "true"  # le code SMS revient dans la réponse
 import tempfile  # noqa: E402
 
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="route-media-")

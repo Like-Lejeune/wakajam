@@ -29,7 +29,9 @@ def plans():
 
 
 def _register(client, phone, name):
-    r = client.post("/auth/register", json={"phone": phone, "full_name": name, "password": "motdepasse"})
+    code = client.post("/auth/code", json={"phone": phone}).json()["debug_code"]
+    r = client.post("/auth/register", json={"phone": phone, "full_name": name, "password": "motdepasse",
+                                            "code": code, "accept_terms": True})
     assert r.status_code == 201, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
@@ -51,11 +53,12 @@ def test_inscription(client):
     h = _register(client, "699 111 001", "Gérant Test")
     me = client.get("/auth/me", headers=h).json()
     assert me["role"] == "conducteur" and me["phone"] == "699111001"
-    # Même numéro : refusé ; rôle imposé, impossible de s'inscrire administrateur
-    assert client.post("/auth/register", json={"phone": "699111001", "full_name": "Xavier", "password": "motdepasse"}
-                       ).status_code == 409
+    # Même numéro (autre écriture) : refusé dès la demande de code
+    assert client.post("/auth/code", json={"phone": "+237 699 11 10 01"}).status_code == 409
+    # Rôle imposé : impossible de s'inscrire administrateur
+    code = client.post("/auth/code", json={"phone": "699111009"}).json()["debug_code"]
     r = client.post("/auth/register", json={"phone": "699111009", "full_name": "Xavier", "password": "motdepasse",
-                                            "role": "admin"})
+                                            "code": code, "accept_terms": True, "role": "admin"})
     assert r.status_code == 201
     assert client.get("/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}
                       ).json()["role"] == "conducteur"

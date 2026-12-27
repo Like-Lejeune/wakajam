@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     # Données : la trace d'un trajet n'est acceptée qu'avec le consentement du conducteur
     require_telemetry_consent: bool = True
 
+    # Vérification du numéro par SMS (inscription, mot de passe oublié)
+    sms_provider: str = "console"  # « console » : le code va dans les journaux (développement)
+    otp_ttl_minutes: int = 10
+    otp_max_attempts: int = 5
+    otp_resend_seconds: int = 60
+    otp_max_per_hour: int = 5
+    # Renvoie le code dans la réponse : tests et démonstration seulement, jamais en production
+    otp_debug: bool = False
+    terms_version: str = "2027-01"
+
     # Paiements mobile money
     # « simulation » valide les paiements sans argent réel : à désactiver en production.
     payments_simulation: bool = True

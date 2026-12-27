@@ -88,3 +88,15 @@ système peut couper le guidage écran éteint.
 - Les commandes vocales (« répète », « prochain danger ») sont des boutons ; la reconnaissance vocale viendra ensuite.
 - Un vote « toujours là ? » fait sans réseau est abandonné (pas de file pour les votes).
 - Le GPS en arrière-plan passe par le service de premier plan de `geolocator`. Si un modèle de téléphone coupe quand même le guidage, on passera au module natif Kotlin prévu.
+
+## Connexion et inscription
+
+L'écran d'accueil propose trois parcours :
+
+- **Se connecter** avec son numéro, quelle que soit son écriture (`+237 699…`, `699 00 11 22`…).
+- **Créer un compte** : nom et prénom, numéro, mot de passe et acceptation des conditions, avec un résumé consultable dans l'application. Ensuite, un code reçu par SMS confirme le numéro. Le code peut être renvoyé après le délai, et le numéro peut être changé.
+- **Mot de passe oublié** : un code SMS, puis le nouveau mot de passe.
+
+Le même compte sert dans l'espace flotte du site : un gérant ajoute ses chauffeurs par leur numéro vérifié. L'accord pour envoyer ses trajets reste demandé au premier départ.
+
+Si le serveur tourne avec `OTP_DEBUG=true` (démonstration), le code s'affiche sous le champ de saisie.

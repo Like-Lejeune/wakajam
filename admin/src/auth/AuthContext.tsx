@@ -6,7 +6,8 @@ interface AuthState {
   user: User | null;
   loading: boolean;
   login: (phone: string, password: string) => Promise<void>;
-  register: (phone: string, fullName: string, password: string) => Promise<void>;
+  /** Ouvre la session avec un jeton déjà obtenu (inscription, mot de passe oublié). */
+  signIn: (accessToken: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -41,13 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.me());
   }, []);
 
-  const register = useCallback(async (phone: string, fullName: string, password: string) => {
-    const { access_token } = await api.register({ phone, full_name: fullName, password });
-    setToken(access_token);
+  const signIn = useCallback(async (accessToken: string) => {
+    setToken(accessToken);
     setUser(await api.me());
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  const value = useMemo(() => ({ user, loading, login, signIn, logout }), [user, loading, login, signIn, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

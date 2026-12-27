@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.phone import phone_variants
 from app.db.base import get_db
 from app.models import Axis, Organization, OrganizationMember, Plan, Subscription, Trip, User, Vehicle
 from app.models.enums import Feature, MemberRole, Role
@@ -52,7 +53,11 @@ def _require_manager(db: Session, user: User, org_id: uuid.UUID) -> None:
 
 
 def _user_by_phone(db: Session, phone: str) -> User:
-    u = db.scalar(select(User).where(User.phone == phone))
+    u = None
+    for p in phone_variants(phone):
+        u = db.scalar(select(User).where(User.phone == p))
+        if u is not None:
+            break
     if u is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Aucun compte WakaJam avec ce numéro")
     return u

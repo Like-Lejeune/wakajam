@@ -20,7 +20,9 @@ uvicorn app.main:app --reload              # documentation : http://localhost:80
 
 | Méthode | Chemin | Rôles | Rôle de l'endpoint |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | public | Inscription (toujours en conducteur) ; renvoie un jeton ; 409 si le numéro existe |
+| POST | `/auth/code` | public | Envoie un code SMS à 6 chiffres (`inscription` ou `mot_de_passe`) ; 1 par minute, 5 par heure (429) |
+| POST | `/auth/register` | public | Inscription (toujours en conducteur) : nom, numéro, mot de passe, code SMS, conditions acceptées ; renvoie un jeton |
+| POST | `/auth/password/reset` | public | Nouveau mot de passe avec le code SMS ; renvoie un jeton |
 | POST | `/auth/login` | tous | Connexion par téléphone et mot de passe, renvoie un jeton |
 | GET | `/auth/me` | connecté | Compte courant |
 | POST / GET | `/users` | admin / admin, superviseur | Créer et lister les comptes |
@@ -87,6 +89,19 @@ L'application mobile est dans `../mobile/`, l'administration dans `../admin/`.
 Durée de vie d'un signalement sans nouvelle confirmation : 3 h pour un danger, 24 h pour « autre », 30 jours pour un nid-de-poule ou une chaussée dégradée.
 
 Prochaine étape : traitement des traces (vitesses habituelles par tronçon, points de freinage, chocs répétés → annotations « à vérifier »), signalements dans l'administration.
+
+## Identification des comptes
+
+Le minimum demandé à l'inscription (application et site) :
+
+- **nom et prénom** ;
+- **numéro de téléphone vérifié** par un code SMS. Le code a 6 chiffres, expire après 10 minutes et accepte 5 essais. Le serveur ne garde que son empreinte. Une nouvelle demande annule le code précédent ;
+- **mot de passe** de 8 caractères au moins ;
+- **conditions d'utilisation acceptées** : la date et la version sont enregistrées.
+
+Les numéros sont normalisés (`app/core/phone.py`) : `+237 677-12-34-56` devient `677123456`. Les numéros étrangers sont gardés sous la forme `+indicatif…`. La connexion accepte toutes les écritures, et les comptes créés avant la normalisation restent accessibles. « Mot de passe oublié » répond de la même façon que le numéro ait un compte ou non.
+
+Envoi des SMS (`app/services/sms.py`) : le fournisseur `console` écrit le code dans les journaux du serveur, ce qui suffit pour le développement. **Un fournisseur réel est à brancher avant la sortie publique** (agrégateur local, Orange, MTN). `OTP_DEBUG=true` renvoie le code dans la réponse : à réserver aux tests et aux démonstrations, jamais en production.
 
 ## Monétisation
 

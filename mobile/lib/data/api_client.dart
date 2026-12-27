@@ -17,6 +17,18 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Réponse à une demande de code SMS.
+class CodeRequest {
+  CodeRequest({required this.phone, required this.resendIn, this.debugCode});
+
+  /// Numéro tel que le serveur l'enregistre.
+  final String phone;
+  final Duration resendIn;
+
+  /// Rempli seulement si le serveur est en mode démonstration (OTP_DEBUG).
+  final String? debugCode;
+}
+
 class ApiClient {
   ApiClient({required this.baseUrl, required this.auth, http.Client? client})
       : _http = client ?? http.Client();
@@ -52,16 +64,49 @@ class ApiClient {
     throw ApiException(r.statusCode, message);
   }
 
-  Future<void> login(String phone, String password) async {
+  Future<Map<String, dynamic>> _publicPost(String path, Map<String, dynamic> body) async {
     final r = await _http
-        .post(
-          _u('/auth/login'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'phone': phone, 'password': password}),
-        )
+        .post(_u(path), headers: {'Content-Type': 'application/json'}, body: jsonEncode(body))
         .timeout(_timeout);
     await _check(r);
-    await auth.saveToken((_decode(r) as Map)['access_token'] as String);
+    return (_decode(r) as Map).cast<String, dynamic>();
+  }
+
+  Future<void> login(String phone, String password) async {
+    final body = await _publicPost('/auth/login', {'phone': phone, 'password': password});
+    await auth.saveToken(body['access_token'] as String);
+  }
+
+  /// Envoie un code par SMS. [purpose] : `inscription` ou `mot_de_passe`.
+  Future<CodeRequest> requestCode(String phone, {String purpose = 'inscription'}) async {
+    final body = await _publicPost('/auth/code', {'phone': phone, 'purpose': purpose});
+    return CodeRequest(
+      phone: body['phone'] as String,
+      resendIn: Duration(seconds: (body['resend_in'] as num).toInt()),
+      debugCode: body['debug_code'] as String?,
+    );
+  }
+
+  /// Inscription : nom, numéro prouvé par le code SMS, mot de passe, conditions acceptées.
+  Future<void> register({
+    required String phone,
+    required String fullName,
+    required String password,
+    required String code,
+  }) async {
+    final body = await _publicPost('/auth/register', {
+      'phone': phone,
+      'full_name': fullName,
+      'password': password,
+      'code': code,
+      'accept_terms': true,
+    });
+    await auth.saveToken(body['access_token'] as String);
+  }
+
+  Future<void> resetPassword({required String phone, required String code, required String newPassword}) async {
+    final body = await _publicPost('/auth/password/reset', {'phone': phone, 'code': code, 'new_password': newPassword});
+    await auth.saveToken(body['access_token'] as String);
   }
 
   Future<List<AxisSummary>> listAxes() async {

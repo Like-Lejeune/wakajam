@@ -99,8 +99,13 @@ export const api = {
   login: (phone: string, password: string) =>
     request<{ access_token: string }>("POST", "/auth/login", { phone, password }),
   me: () => request<User>("GET", "/auth/me"),
-  register: (body: { phone: string; full_name: string; password: string }) =>
+  requestCode: (phone: string, purpose: "inscription" | "mot_de_passe") =>
+    request<{ phone: string; expires_in: number; resend_in: number; debug_code: string | null }>(
+      "POST", "/auth/code", { phone, purpose }),
+  register: (body: { phone: string; full_name: string; password: string; code: string; accept_terms: boolean }) =>
     request<{ access_token: string }>("POST", "/auth/register", body),
+  resetPassword: (body: { phone: string; code: string; new_password: string }) =>
+    request<{ access_token: string }>("POST", "/auth/password/reset", body),
 
   listUsers: () => request<User[]>("GET", "/users"),
   createUser: (body: { phone: string; full_name: string | null; role: Role; password: string }) =>

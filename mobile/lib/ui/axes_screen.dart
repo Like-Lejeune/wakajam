@@ -81,7 +81,10 @@ class _AxesScreenState extends State<AxesScreen> {
   Future<void> _logout() async {
     await s.auth.clear();
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => LoginScreen(services: s)));
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => LoginScreen(api: s.api, onSignedIn: (c) => openHome(c, s))),
+      (_) => false,
+    );
   }
 
   void _toast(String msg) {
@@ -153,4 +156,12 @@ class _AxesScreenState extends State<AxesScreen> {
             ),
     );
   }
+}
+
+/// Après connexion : liste des axes, sans retour possible vers l'écran de connexion.
+void openHome(BuildContext context, AppServices services) {
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => AxesScreen(services: services)),
+    (_) => false,
+  );
 }
