@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -19,7 +19,7 @@ class User(Base, TimestampMixin):
     password_hash: Mapped[str | None] = mapped_column(String(255))  # agents et admins
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     language: Mapped[str] = mapped_column(String(5), default="fr")
-    # Identification minimale : numéro vérifié par SMS et conditions acceptées (inscription libre)
+    # Identification : conditions acceptées à l'inscription ; numéro vérifié plus tard (bip ou paiement MoMo)
     phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     terms_version: Mapped[str | None] = mapped_column(String(20))
@@ -54,16 +54,18 @@ class VoicePreference(Base, TimestampMixin):
     user: Mapped[User] = relationship(back_populates="voice_preference")
 
 
-class PhoneCode(Base):
-    """Code envoyé par SMS pour prouver qu'on détient un numéro. Seule son empreinte est gardée."""
+class PhoneCheck(Base):
+    """Vérification d'un numéro par un « bip » : l'utilisateur appelle le numéro WakaJam,
+    la passerelle voit le numéro appelant et confirme. Gratuit pour l'utilisateur et pour WakaJam."""
 
-    __tablename__ = "phone_codes"
+    __tablename__ = "phone_checks"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     phone: Mapped[str] = mapped_column(String(20), index=True)
-    purpose: Mapped[str] = mapped_column(String(20))  # inscription | mot_de_passe
-    code_hash: Mapped[str] = mapped_column(String(64))
-    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    purpose: Mapped[str] = mapped_column(String(20))  # verification | mot_de_passe
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    secret_hash: Mapped[str] = mapped_column(String(64))  # empreinte du secret remis au demandeur
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

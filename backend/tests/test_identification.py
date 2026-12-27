@@ -1,11 +1,24 @@
-"""Identification minimale à l'inscription : numéro normalisé, code SMS, conditions, mot de passe oublié."""
+"""Identification : inscription libre, numéro vérifié par bip ou par paiement mobile money,
+vérification exigée pour rejoindre une flotte, mot de passe oublié par bip."""
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select
 
 from app.core.phone import InvalidPhone, normalize_phone
 from app.db.base import SessionLocal
-from app.models import PhoneCode
+from app.models import Plan
+from scripts.seed_plans import PLANS
+
+GW = {"X-Passerelle-Token": "jeton-passerelle-test"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def plans():
+    with SessionLocal() as db:
+        for spec in PLANS:
+            if db.scalar(select(Plan).where(Plan.code == spec["code"])) is None:
+                db.add(Plan(**{**spec, "features": [f.value for f in spec["features"]]}))
+        db.commit()
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -22,72 +35,90 @@ def test_numero_invalide(raw):
         normalize_phone(raw)
 
 
-def _code(client, phone, purpose="inscription"):
-    r = client.post("/auth/code", json={"phone": phone, "purpose": purpose})
-    assert r.status_code == 202, r.text
-    return r.json()["debug_code"]
+def _reg(client, phone, **extra):
+    r = client.post("/auth/register", json={"phone": phone, "full_name": "  Awa   Bello ", "password": "motdepasse",
+                                            "accept_terms": True, **extra})
+    return r
 
 
-def _reg(client, phone, code, **extra):
-    body = {"phone": phone, "full_name": "  Awa   Bello ", "password": "motdepasse", "code": code,
-            "accept_terms": True, **extra}
-    return client.post("/auth/register", json=body)
+def _h(r):
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def _age_codes(phone, seconds=120):
-    """Fait comme si le dernier code avait été demandé il y a un moment (délai entre deux SMS)."""
-    from datetime import timedelta
-    with SessionLocal() as db:
-        db.execute(update(PhoneCode).where(PhoneCode.phone == phone)
-                   .values(created_at=PhoneCode.created_at - timedelta(seconds=seconds)))
-        db.commit()
-
-
-def test_inscription_complete(client):
-    code = _code(client, "+237 655 00 11 22")
-    assert _reg(client, "655001122", code, accept_terms=False).status_code == 422
-    r = _reg(client, "655 00 11 22", code)
+def test_inscription_libre(client):
+    assert _reg(client, "655001122", accept_terms=False).status_code == 422
+    r = _reg(client, "+237 655 00 11 22")
     assert r.status_code == 201, r.text
-    me = client.get("/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
-    assert me["phone"] == "655001122" and me["full_name"] == "Awa Bello" and me["phone_verified_at"]
-    # Le code ne resert pas ; connexion avec une autre écriture du numéro
-    assert client.post("/auth/login", json={"phone": "+237655001122", "password": "motdepasse"}).status_code == 200
+    me = client.get("/auth/me", headers=_h(r)).json()
+    assert me["phone"] == "655001122" and me["full_name"] == "Awa Bello" and me["phone_verified_at"] is None
+    assert client.post("/auth/login", json={"phone": "655 00 11 22", "password": "motdepasse"}).status_code == 200
 
 
-def test_sans_code_ou_mauvais_code(client):
-    phone = "655001133"
-    assert _reg(client, phone, "123456").status_code == 400  # aucun code demandé
-    code = _code(client, phone)
-    wrong = "000000" if code != "000000" else "111111"
-    for i in range(4):
-        r = _reg(client, phone, wrong)
-        assert r.status_code == 400 and "restant" in r.json()["detail"]
-    assert _reg(client, phone, wrong).status_code == 400  # 5e essai : épuisé
-    assert _reg(client, phone, code).status_code == 400  # même le bon code est désormais refusé
+def test_verification_par_bip(client):
+    h = _h(_reg(client, "655001133"))
+    start = client.post("/me/phone/verify", headers=h).json()
+    assert start["phone"] == "655001133" and start["secret"]
+    st = lambda: client.get(f"/auth/bip/{start['check_id']}", params={"secret": start["secret"]}).json()["state"]
+    assert st() == "en_attente"
+    # Mauvais secret : rien
+    assert client.get(f"/auth/bip/{start['check_id']}", params={"secret": "x"}).status_code == 404
+    # Passerelle : jeton obligatoire ; un autre numéro ne confirme rien
+    assert client.post("/passerelle/appels", json={"caller": "655001133"}).status_code == 401
+    assert client.post("/passerelle/appels", headers=GW, json={"caller": "655009988"}).json()["confirmed"] == 0
+    assert client.post("/passerelle/appels", headers=GW, json={"caller": "numéro masqué"}).json()["confirmed"] == 0
+    assert client.post("/passerelle/appels", headers=GW, json={"caller": "+237655001133"}).json()["confirmed"] == 1
+    assert st() == "utilisee"
+    assert client.get("/auth/me", headers=h).json()["phone_verified_at"]
+    assert client.post("/me/phone/verify", headers=h).status_code == 409
 
 
-def test_delai_entre_deux_codes(client):
-    phone = "655001144"
-    first = _code(client, phone)
-    r = client.post("/auth/code", json={"phone": phone})
-    assert r.status_code == 429 and "Retry-After" in r.headers
-    _age_codes(phone)
-    second = _code(client, phone)
-    if first != second:
-        assert _reg(client, phone, first).status_code == 400  # l'ancien code est annulé
-    assert _reg(client, phone, second).status_code == 201
+def test_flotte_exige_un_numero_verifie(client):
+    boss = _h(_reg(client, "655001144"))
+    oid = client.post("/organizations", headers=boss, json={"type": "flotte", "name": "Voyages Bip"}).json()["id"]
+    _reg(client, "655001145")
+    r = client.post(f"/organizations/{oid}/members", headers=boss, json={"phone": "655001145", "role": "chauffeur"})
+    assert r.status_code == 409 and "vérifier son numéro" in r.json()["detail"]
+
+
+def test_paiement_momo_verifie_le_numero(client):
+    h = _h(_reg(client, "655001155"))
+    r = client.post("/billing/checkout", headers=h, json={"plan_code": "premium_mois", "provider": "simulation",
+                                                          "phone": "+237 655 00 11 55"})
+    assert r.status_code == 201, r.text
+    client.get(f"/billing/payments/{r.json()['id']}", headers=h)
+    assert client.get("/auth/me", headers=h).json()["phone_verified_at"]
+    # Payé depuis un autre numéro : pas de vérification
+    h2 = _h(_reg(client, "655001166"))
+    r = client.post("/billing/checkout", headers=h2, json={"plan_code": "premium_mois", "provider": "simulation",
+                                                           "phone": "699123451"})
+    client.get(f"/billing/payments/{r.json()['id']}", headers=h2)
+    assert client.get("/auth/me", headers=h2).json()["phone_verified_at"] is None
 
 
 def test_mot_de_passe_oublie(client):
-    phone = "655001155"
-    assert _reg(client, phone, _code(client, phone)).status_code == 201
-    _age_codes(phone)
-    code = _code(client, phone, "mot_de_passe")
-    r = client.post("/auth/password/reset", json={"phone": "+237 655 00 11 55", "code": code, "new_password": "nouveau-mdp"})
+    _reg(client, "655001177")
+    start = client.post("/auth/password/bip", json={"phone": "+237 655 00 11 77"}).json()
+    body = {"check_id": start["check_id"], "secret": start["secret"], "new_password": "nouveau-mdp"}
+    assert client.post("/auth/password/reset", json=body).status_code == 400  # pas encore bipé
+    client.post("/passerelle/appels", headers=GW, json={"caller": "655001177"})
+    r = client.post("/auth/password/reset", json=body)
     assert r.status_code == 200, r.text
-    assert client.post("/auth/login", json={"phone": phone, "password": "motdepasse"}).status_code == 401
-    assert client.post("/auth/login", json={"phone": phone, "password": "nouveau-mdp"}).status_code == 200
-    # Numéro inconnu : même réponse, mais rien ne permet de réinitialiser
-    unknown = _code(client, "655009999", "mot_de_passe")
-    assert client.post("/auth/password/reset", json={"phone": "655009999", "code": unknown,
+    assert client.post("/auth/password/reset", json=body).status_code == 400  # une seule fois
+    assert client.post("/auth/login", json={"phone": "655001177", "password": "motdepasse"}).status_code == 401
+    assert client.post("/auth/login", json={"phone": "655001177", "password": "nouveau-mdp"}).status_code == 200
+    # Numéro sans compte : même réponse au départ, mais pas de réinitialisation possible
+    s2 = client.post("/auth/password/bip", json={"phone": "655009999"})
+    assert s2.status_code == 201
+    client.post("/passerelle/appels", headers=GW, json={"caller": "655009999"})
+    assert client.post("/auth/password/reset", json={"check_id": s2.json()["check_id"], "secret": s2.json()["secret"],
                                                      "new_password": "nouveau-mdp"}).status_code == 400
+
+
+def test_simulation_et_limite(client):
+    _reg(client, "655001188")
+    start = client.post("/auth/password/bip", json={"phone": "655001188"}).json()
+    r = client.post(f"/auth/bip/{start['check_id']}/simulate", json={"secret": start["secret"]})
+    assert r.json()["state"] == "confirmee"
+    for _ in range(9):
+        client.post("/auth/password/bip", json={"phone": "655001188"})
+    assert client.post("/auth/password/bip", json={"phone": "655001188"}).status_code == 429

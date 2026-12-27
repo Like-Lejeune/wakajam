@@ -25,14 +25,13 @@ class Settings(BaseSettings):
     # Données : la trace d'un trajet n'est acceptée qu'avec le consentement du conducteur
     require_telemetry_consent: bool = True
 
-    # Vérification du numéro par SMS (inscription, mot de passe oublié)
-    sms_provider: str = "console"  # « console » : le code va dans les journaux (développement)
-    otp_ttl_minutes: int = 10
-    otp_max_attempts: int = 5
-    otp_resend_seconds: int = 60
-    otp_max_per_hour: int = 5
-    # Renvoie le code dans la réponse : tests et démonstration seulement, jamais en production
-    otp_debug: bool = False
+    # Vérification du numéro par « bip » (appel non décroché vers le numéro WakaJam)
+    bip_number: str = ""  # numéro affiché aux utilisateurs, celui de la puce de la passerelle
+    bip_gateway_token: str = ""  # secret partagé avec l'application passerelle ; vide = passerelle coupée
+    bip_ttl_minutes: int = 10
+    bip_max_per_hour: int = 10
+    # Permet de confirmer un bip sans appel (tests, démonstration) : jamais en production
+    bip_simulation: bool = False
     terms_version: str = "2027-01"
 
     # Paiements mobile money

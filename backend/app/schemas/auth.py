@@ -27,33 +27,48 @@ class UserCreate(BaseModel):
 PHONE_FIELD = Field(min_length=8, max_length=24, pattern=r"^\+?[0-9 .\-()]+$")
 
 
-class CodeRequestIn(BaseModel):
-    phone: str = PHONE_FIELD
-    purpose: Literal["inscription", "mot_de_passe"] = "inscription"
-
-
-class CodeRequestOut(BaseModel):
-    phone: str  # numéro tel qu'il sera enregistré
-    expires_in: int
-    resend_in: int
-    debug_code: str | None = None  # seulement si OTP_DEBUG est activé
-
-
 class RegisterIn(BaseModel):
-    """Inscription libre (rôle conducteur) : identification minimale.
-    Nom, numéro prouvé par le code SMS, mot de passe, conditions acceptées."""
+    """Inscription libre (rôle conducteur) : nom, numéro, mot de passe, conditions acceptées.
+    Le numéro est vérifié plus tard, quand c'est utile (bip ou paiement mobile money)."""
 
     phone: str = PHONE_FIELD
     full_name: str = Field(min_length=2, max_length=120)
     password: str = Field(min_length=8, max_length=128)
-    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
     accept_terms: bool
 
 
-class PasswordResetIn(BaseModel):
+class BipStartIn(BaseModel):
     phone: str = PHONE_FIELD
-    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+
+class BipOut(BaseModel):
+    check_id: uuid.UUID
+    secret: str  # à renvoyer pour suivre la vérification ; ne pas afficher
+    phone: str  # numéro à partir duquel biper
+    bip_number: str  # numéro WakaJam à biper
+    expires_in: int
+    simulation: bool = False
+
+
+class BipStateOut(BaseModel):
+    state: Literal["en_attente", "confirmee", "expiree", "utilisee"]
+
+
+class BipSecretIn(BaseModel):
+    secret: str
+
+
+class PasswordResetIn(BaseModel):
+    check_id: uuid.UUID
+    secret: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class GatewayCallIn(BaseModel):
+    """Appel reçu par la passerelle (numéro appelant tel que le téléphone l'affiche)."""
+
+    caller: str = Field(min_length=6, max_length=32)
+    received_at: datetime | None = None
 
 
 class UserOut(BaseModel):

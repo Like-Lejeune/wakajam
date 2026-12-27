@@ -13,7 +13,8 @@ if not TEST_URL:
     pytest.skip("TEST_DATABASE_URL non défini", allow_module_level=True)
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-0123456789")
-os.environ["OTP_DEBUG"] = "true"  # le code SMS revient dans la réponse
+os.environ["BIP_SIMULATION"] = "true"  # confirmer un bip sans appel
+os.environ["BIP_GATEWAY_TOKEN"] = "jeton-passerelle-test"
 import tempfile  # noqa: E402
 
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="route-media-")
@@ -45,7 +46,7 @@ def database():
         for phone, role in [("600000001", Role.admin), ("600000002", Role.superviseur),
                             ("600000003", Role.agent), ("600000004", Role.agent)]:
             u = User(phone=phone, full_name=role.value, role=role, password_hash=hash_password("motdepasse"),
-                     consent_telemetry_at=datetime.now(timezone.utc))
+                     consent_telemetry_at=datetime.now(timezone.utc), phone_verified_at=datetime.now(timezone.utc))
             u.voice_preference = VoicePreference(enabled_categories=[])
             db.add(u)
         db.commit()

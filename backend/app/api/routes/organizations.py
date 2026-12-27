@@ -52,6 +52,16 @@ def _require_manager(db: Session, user: User, org_id: uuid.UUID) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Réservé au propriétaire ou au gestionnaire")
 
 
+def _verified_user_by_phone(db: Session, phone: str) -> User:
+    """Rejoindre une flotte demande un numéro vérifié (bip ou paiement), pour rattacher la bonne personne."""
+    u = _user_by_phone(db, phone)
+    if u.phone_verified_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"{u.full_name or u.phone} doit d'abord vérifier son numéro dans l'application WakaJam "
+                            "(Menu → Vérifier mon numéro : un bip gratuit)")
+    return u
+
+
 def _user_by_phone(db: Session, phone: str) -> User:
     u = None
     for p in phone_variants(phone):
@@ -104,7 +114,7 @@ def add_member(org_id: uuid.UUID, body: MemberIn, db: Session = Depends(get_db),
     if body.role == MemberRole.proprietaire and ent.member_role(db, user, org_id) != MemberRole.proprietaire \
             and user.role != Role.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Seul le propriétaire peut nommer un autre propriétaire")
-    target = _user_by_phone(db, body.phone)
+    target = _verified_user_by_phone(db, body.phone)
     db.add(OrganizationMember(organization_id=org_id, user_id=target.id, role=body.role))
     try:
         db.commit()
@@ -159,7 +169,7 @@ def add_vehicle(org_id: uuid.UUID, body: VehicleIn, db: Session = Depends(get_db
 
     driver_id = None
     if body.driver_phone:
-        driver = _user_by_phone(db, body.driver_phone)
+        driver = _verified_user_by_phone(db, body.driver_phone)
         if ent.member_role(db, driver, org_id) is None:
             db.add(OrganizationMember(organization_id=org_id, user_id=driver.id, role=MemberRole.chauffeur))
         driver_id = driver.id
@@ -208,7 +218,7 @@ def update_vehicle(org_id: uuid.UUID, vehicle_id: int, body: VehicleUpdate, db: 
         if not phone:
             v.driver_id = None
         else:
-            driver = _user_by_phone(db, phone)
+            driver = _verified_user_by_phone(db, phone)
             if ent.member_role(db, driver, org_id) is None:
                 db.add(OrganizationMember(organization_id=org_id, user_id=driver.id, role=MemberRole.chauffeur))
             v.driver_id = driver.id
