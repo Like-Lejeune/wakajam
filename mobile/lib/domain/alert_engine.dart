@@ -119,17 +119,20 @@ class AlertEngine {
     return pkg.segmentAt(pk)?.speedLimitKmh;
   }
 
-  /// Réponse à « prochain danger ? ».
-  String nextHazardPhrase(double pk, TravelDirection dir) {
-    if (dir == TravelDirection.unknown) return Phrases.directionUnknown;
+  /// Annotations validées et signalements en cours.
+  Iterable<RoadAnnotation> get allAnnotations => _all;
+
+  static const Set<String> hazardCategories = {
+    'danger', 'virage', 'nid_de_poule', 'chaussee_degradee', 'pont',
+  };
+
+  /// Prochain danger dans le sens de circulation, à moins de 10 km.
+  ({RoadAnnotation annotation, double distanceM})? nextHazard(double pk, TravelDirection dir) {
+    if (dir == TravelDirection.unknown) return null;
     RoadAnnotation? best;
     var bestD = double.infinity;
     for (final a in _all) {
-      if (!a.appliesTo(dir)) continue;
-      if (!(a.category == 'danger' || a.category == 'virage' || a.category == 'nid_de_poule' ||
-          a.category == 'chaussee_degradee' || a.category == 'pont')) {
-        continue;
-      }
+      if (!a.appliesTo(dir) || !hazardCategories.contains(a.category)) continue;
       final d = distanceAhead(a, pk, dir);
       if (d > 0 && d < bestD && d <= hazardLookaheadM) {
         bestD = d;
@@ -137,12 +140,20 @@ class AlertEngine {
       }
     }
     final b = best;
-    if (b == null) return Phrases.noHazardAhead;
-    if (bestD >= 1000) {
-      final km = (bestD / 1000).toStringAsFixed(1).replaceAll('.', ',');
-      return Phrases.forAnnotation(b, 0).replaceFirst('dans 50 mètres', 'dans $km kilomètres');
+    return b == null ? null : (annotation: b, distanceM: bestD);
+  }
+
+  /// Réponse à « prochain danger ? ».
+  String nextHazardPhrase(double pk, TravelDirection dir) {
+    if (dir == TravelDirection.unknown) return Phrases.directionUnknown;
+    final next = nextHazard(pk, dir);
+    if (next == null) return Phrases.noHazardAhead;
+    final (:annotation, :distanceM) = next;
+    if (distanceM >= 1000) {
+      final km = (distanceM / 1000).toStringAsFixed(1).replaceAll('.', ',');
+      return Phrases.forAnnotation(annotation, 0).replaceFirst('dans 50 mètres', 'dans $km kilomètres');
     }
-    return Phrases.forAnnotation(b, bestD);
+    return Phrases.forAnnotation(annotation, distanceM);
   }
 
   /// Signalements dépassés depuis peu (entre 30 et 300 m derrière) : on demande

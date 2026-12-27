@@ -213,4 +213,19 @@ class LocalStore {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
+
+  /// Affichage choisi pendant la conduite : 'route' (vue route, par défaut) ou 'simple'.
+  Future<String> loadDriveView() async {
+    final rows = await (await db).query('kv', where: 'key = ?', whereArgs: ['drive_view']);
+    if (rows.isEmpty) return 'route';
+    return rows.first['value'] as String;
+  }
+
+  Future<void> saveDriveView(String value) async {
+    await (await db).insert(
+      'kv',
+      {'key': 'drive_view', 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
 }
