@@ -27,4 +27,11 @@ jobs:
       - name: Analyse du code
         run: flutter analyze --no-fatal-infos
       - name: Tests
-        run: flutter test
+        run: flutter test --exclude-tags apercu
+      - name: Aperçu de la vue route
+        run: flutter test --update-goldens --tags apercu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apercu-vue-route
+          path: mobile/test/apercu/*.png
+          retention-days: 14
