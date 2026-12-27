@@ -11,6 +11,16 @@ import type {
   SurveyVideo,
   SurveyVideoDetail,
   User,
+  FleetOverview,
+  FleetReport,
+  Member,
+  MemberRole,
+  MyOrganization,
+  Organization,
+  Payment,
+  Plan,
+  Quote,
+  Vehicle,
 } from "./types";
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -89,6 +99,8 @@ export const api = {
   login: (phone: string, password: string) =>
     request<{ access_token: string }>("POST", "/auth/login", { phone, password }),
   me: () => request<User>("GET", "/auth/me"),
+  register: (body: { phone: string; full_name: string; password: string }) =>
+    request<{ access_token: string }>("POST", "/auth/register", body),
 
   listUsers: () => request<User[]>("GET", "/users"),
   createUser: (body: { phone: string; full_name: string | null; role: Role; password: string }) =>
@@ -121,6 +133,29 @@ export const api = {
   setVideoDuration: (id: string, durationMs: number) =>
     request<SurveyVideo>("PUT", `/survey-videos/${id}/duration`, { duration_ms: Math.round(durationMs) }),
   deleteVideo: (id: string) => request<void>("DELETE", `/survey-videos/${id}`),
+
+  // Espace flotte
+  myOrganizations: () => request<MyOrganization[]>("GET", "/organizations/mine"),
+  createOrganization: (body: { name: string; contact_phone?: string | null; contact_email?: string | null; tax_id?: string | null }) =>
+    request<Organization>("POST", "/organizations", { type: "flotte", ...body }),
+  fleetOverview: (orgId: string) => request<FleetOverview>("GET", `/organizations/${orgId}/overview`),
+  members: (orgId: string) => request<Member[]>("GET", `/organizations/${orgId}/members`),
+  addMember: (orgId: string, phone: string, role: MemberRole) =>
+    request<Member>("POST", `/organizations/${orgId}/members`, { phone, role }),
+  removeMember: (orgId: string, userId: string) => request<void>("DELETE", `/organizations/${orgId}/members/${userId}`),
+  vehicles: (orgId: string) => request<Vehicle[]>("GET", `/organizations/${orgId}/vehicles`),
+  addVehicle: (orgId: string, body: { plate: string; label?: string | null; driver_phone?: string | null }) =>
+    request<Vehicle>("POST", `/organizations/${orgId}/vehicles`, body),
+  updateVehicle: (orgId: string, id: number, body: { label?: string | null; driver_phone?: string | null; is_active?: boolean }) =>
+    request<Vehicle>("PATCH", `/organizations/${orgId}/vehicles/${id}`, body),
+  deleteVehicle: (orgId: string, id: number) => request<void>("DELETE", `/organizations/${orgId}/vehicles/${id}`),
+  fleetReport: (orgId: string, month: string) =>
+    request<FleetReport>("GET", `/organizations/${orgId}/report${qs({ month })}`),
+  plans: (audience?: "particulier" | "organisation") => request<Plan[]>("GET", `/plans${qs({ audience })}`),
+  quote: (code: string, quantity: number) => request<Quote>("GET", `/plans/${code}/quote${qs({ quantity })}`),
+  checkout: (body: { plan_code: string; provider: string; phone: string; organization_id: string; quantity: number }) =>
+    request<Payment>("POST", "/billing/checkout", body),
+  payment: (id: string) => request<Payment>("GET", `/billing/payments/${id}`),
 };
 
 /** Envoi multipart avec progression (les vidéos pèsent souvent plusieurs centaines de Mo). */

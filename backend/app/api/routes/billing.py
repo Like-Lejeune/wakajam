@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,9 @@ from app.schemas.billing import (
     EntitlementsOut,
     PaymentOut,
     PlanOut,
+    QuoteOut,
 )
+from app.services import pricing
 from app.services import entitlements as ent
 from app.services.payments import PaymentProviderError, ProviderNotAvailable, get_provider
 
@@ -32,6 +34,17 @@ def list_plans(audience: PlanAudience | None = None, db: Session = Depends(get_d
     if audience:
         q = q.where(Plan.audience == audience)
     return db.scalars(q).all()
+
+
+@router.get("/plans/{code}/quote", response_model=QuoteOut)
+def quote(code: str, quantity: int = Query(default=1, ge=1, le=10000), db: Session = Depends(get_db)):
+    """Montant d'un achat avant paiement (remise de volume comprise)."""
+    plan = db.scalar(select(Plan).where(Plan.code == code, Plan.is_active.is_(True)))
+    if plan is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Offre introuvable")
+    qty = quantity if plan.per_unit else 1
+    return QuoteOut(plan_code=plan.code, quantity=qty, unit_price_xaf=plan.price_xaf,
+                    discount_percent=pricing.discount_percent(plan, qty), amount_xaf=pricing.amount_xaf(plan, qty))
 
 
 @router.get("/me/entitlements", response_model=EntitlementsOut)
@@ -96,7 +109,7 @@ def checkout(body: CheckoutIn, db: Session = Depends(get_db), user: User = Depen
 
     p = Payment(
         plan_id=plan.id, payer_user_id=user.id, organization_id=body.organization_id, quantity=quantity,
-        amount_xaf=plan.price_xaf * quantity, provider=body.provider, phone=body.phone,
+        amount_xaf=pricing.amount_xaf(plan, quantity), provider=body.provider, phone=body.phone,
         status=PaymentStatus.en_attente,
     )
     db.add(p)

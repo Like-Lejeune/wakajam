@@ -20,6 +20,14 @@ class PlanOut(BaseModel):
     features: list[str]
 
 
+class QuoteOut(BaseModel):
+    plan_code: str
+    quantity: int
+    unit_price_xaf: int
+    discount_percent: int
+    amount_xaf: int
+
+
 class CheckoutIn(BaseModel):
     plan_code: str
     provider: str = Field(pattern="^(mtn_momo|orange_money|simulation)$")
@@ -105,3 +113,59 @@ class VehicleOut(BaseModel):
     label: str | None
     driver_id: uuid.UUID | None
     is_active: bool
+
+
+class VehicleUpdate(BaseModel):
+    label: str | None = Field(default=None, max_length=80)
+    driver_phone: str | None = None  # "" pour retirer le chauffeur
+    is_active: bool | None = None
+
+
+class FleetSubscriptionOut(BaseModel):
+    plan_code: str
+    plan_name: str
+    quantity: int
+    ends_at: datetime
+    features: list[str]
+
+
+class FleetOverviewOut(BaseModel):
+    organization: OrganizationOut
+    role: MemberRole
+    subscription: FleetSubscriptionOut | None
+    paid_vehicles: int
+    active_vehicles: int
+    drivers: int
+
+
+class SpeedingSpotOut(BaseModel):
+    axis_id: int
+    axis_name: str
+    pk_start_km: float
+    pk_end_km: float
+    episodes: int
+    drivers: int
+
+
+class DriverReportOut(BaseModel):
+    user_id: uuid.UUID
+    full_name: str | None
+    phone: str
+    vehicles: list[str]
+    shared: bool  # le chauffeur a accepté de partager son score avec la flotte
+    trips: int | None = None
+    distance_km: float | None = None
+    driving_hours: float | None = None
+    score: int | None = None
+    speeding_episodes: int | None = None
+    over_speed_pct: float | None = None
+    harsh_brakes: int | None = None
+
+
+class FleetReportOut(BaseModel):
+    month: str
+    drivers: list[DriverReportOut]
+    spots: list[SpeedingSpotOut]
+    fleet_score: int | None
+    total_distance_km: float
+    total_trips: int

@@ -34,7 +34,8 @@ def _pay(client, headers, **body):
 
 def test_offres_publiques(client):
     codes = [p["code"] for p in client.get("/plans").json()]  # sans connexion
-    assert "premium_mois" in codes and "flotte_mois" in codes
+    assert "premium_mois" in codes and "flotte_essentiel_mois" in codes and "flotte_pro_mois" in codes
+    assert "flotte_mois" not in codes  # ancienne offre retirée
     assert "api_donnees_mois" not in codes  # offres sur devis non affichées
 
 
@@ -76,11 +77,11 @@ def test_flotte(client, agent, agent2, superviseur):
 
     # Seul un gestionnaire peut payer pour l'organisation
     r = client.post("/billing/checkout", headers=superviseur, json={
-        "plan_code": "flotte_mois", "provider": "simulation", "phone": "699000001", "organization_id": oid, "quantity": 2})
+        "plan_code": "flotte_essentiel_mois", "provider": "simulation", "phone": "699000001", "organization_id": oid, "quantity": 2})
     assert r.status_code == 403
 
-    pay = _pay(client, agent, plan_code="flotte_mois", organization_id=oid, quantity=2)
-    assert pay["status"] == "reussi" and pay["amount_xaf"] == 10000
+    pay = _pay(client, agent, plan_code="flotte_essentiel_mois", organization_id=oid, quantity=2)
+    assert pay["status"] == "reussi" and pay["amount_xaf"] == 7000
 
     assert client.post(f"/organizations/{oid}/vehicles", headers=agent,
                        json={"plate": "ce 123 ab", "driver_phone": "600000004"}).json()["plate"] == "CE 123 AB"

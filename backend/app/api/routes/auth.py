@@ -7,7 +7,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.db.base import get_db
 from app.models import User, VoicePreference
 from app.models.enums import Role
-from app.schemas.auth import LoginIn, TokenOut, UserCreate, UserOut
+from app.schemas.auth import LoginIn, RegisterIn, TokenOut, UserCreate, UserOut
 
 router = APIRouter(tags=["auth"])
 
@@ -17,6 +17,21 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.phone == body.phone))
     if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Identifiants incorrects")
+    return TokenOut(access_token=create_access_token(str(user.id), user.role.value))
+
+
+@router.post("/auth/register", response_model=TokenOut, status_code=201)
+def register(body: RegisterIn, db: Session = Depends(get_db)):
+    """Création de compte libre, toujours avec le rôle conducteur. Les rôles de l'équipe
+    (agent, superviseur, administrateur) ne sont donnés que par un administrateur."""
+    phone = body.phone.replace(" ", "")
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ce numéro a déjà un compte : connectez-vous")
+    user = User(phone=phone, full_name=body.full_name.strip(), role=Role.conducteur,
+                password_hash=hash_password(body.password))
+    user.voice_preference = VoicePreference(enabled_categories=[])
+    db.add(user)
+    db.commit()
     return TokenOut(access_token=create_access_token(str(user.id), user.role.value))
 
 

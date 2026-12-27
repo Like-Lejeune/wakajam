@@ -20,6 +20,7 @@ uvicorn app.main:app --reload              # documentation : http://localhost:80
 
 | Méthode | Chemin | Rôles | Rôle de l'endpoint |
 | --- | --- | --- | --- |
+| POST | `/auth/register` | public | Inscription (toujours en conducteur) ; renvoie un jeton ; 409 si le numéro existe |
 | POST | `/auth/login` | tous | Connexion par téléphone et mot de passe, renvoie un jeton |
 | GET | `/auth/me` | connecté | Compte courant |
 | POST / GET | `/users` | admin / admin, superviseur | Créer et lister les comptes |
@@ -48,6 +49,7 @@ uvicorn app.main:app --reload              # documentation : http://localhost:80
 | POST | `/reports/{id}/vote` | connecté | « Toujours là ? » : un vote par conducteur ; retiré quand les « non » dépassent les « oui » de 2 |
 | GET | `/axes/{id}/reports` | connecté | Signalements en cours (non expirés, non infirmés) |
 | GET | `/plans` | public | Offres affichées (conducteurs, flottes, partenaires) |
+| GET | `/billing/plans/{code}/quote?quantity=N` | public | Devis avec la remise de volume (flottes : -10 % dès 10 véhicules, -20 % dès 50) |
 | POST | `/billing/checkout` | connecté | Achat par mobile money (`simulation`, `mtn_momo`, `orange_money` à venir) |
 | GET | `/billing/payments/{id}`, `/billing/payments` | payeur | Statut relu chez le fournisseur ; active l'abonnement en cas de succès |
 | POST/PUT | `/billing/callback/{fournisseur}` | fournisseur | Rappel ; ne sert qu'à retrouver le paiement, le statut est toujours relu |
@@ -56,6 +58,9 @@ uvicorn app.main:app --reload              # documentation : http://localhost:80
 | POST | `/organizations`, GET `/organizations/mine` | connecté | Créer son organisation (flotte, assureur, partenaire, institution, intégrateur) |
 | GET / POST / DELETE | `/organizations/{id}/members` | gestionnaire | Membres et rôles (propriétaire, gestionnaire, chauffeur) |
 | GET / POST | `/organizations/{id}/vehicles` | gestionnaire | Véhicules, dans la limite payée ; le chauffeur rattaché devient membre |
+| PATCH / DELETE | `/organizations/{id}/vehicles/{vid}` | gestionnaire | Nom, chauffeur (`""` pour le retirer), mise à l'arrêt ; remise en service dans la limite payée (402 sinon) |
+| GET | `/organizations/{id}/overview` | gestionnaire | Abonnement en cours, véhicules actifs et payés, chauffeurs |
+| GET | `/organizations/{id}/report?month=AAAA-MM` | gestionnaire | Rapport mensuel : score par chauffeur (si consentement), excès, freinages, tronçons à risque ; 402 sans offre flotte |
 
 « Équipe » = admin, superviseur, agent. Un point à plus de 150 m de l'axe est refusé.
 Une annotation validée qui est modifiée repasse en revue.
@@ -86,6 +91,8 @@ Prochaine étape : traitement des traces (vitesses habituelles par tronçon, poi
 ## Monétisation
 
 - **Droits** (`app/services/entitlements.py`) : gratuit pour tous (alertes de sécurité, signalements, un axe hors ligne) ; le premium et les offres d'organisation ajoutent des droits. Les alertes de sécurité ne sont jamais payantes. Les chauffeurs d'une flotte abonnée reçoivent le premium, pas le tableau de bord.
-- **Offres** (`scripts/seed_plans.py`) : pass voyage, premium semaine et mois, flotte par véhicule, lieu partenaire ; API données, rapports institutions et partenariat assureur sur devis. Les prix sont des hypothèses à valider.
+- **Offres** (`scripts/seed_plans.py`) : pass voyage, premium semaine et mois, flotte Essentiel et Pro par véhicule (au mois ou à l'année, 12 mois pour le prix de 10), lieu partenaire ; API données, rapports institutions et partenariat assureur sur devis. Les prix sont des hypothèses à valider.
 - **Paiement** (`app/services/payments.py`) : une interface et un fournisseur par opérateur. MTN MoMo est branché (API Collection) ; Orange Money attend le compte marchand. Le mode simulation doit être coupé en production (`PAYMENTS_SIMULATION=false`).
+- **Score de conduite** (`app/services/driving_score.py`) : chaque trajet part de 100 ; on retire 0,8 point par % du temps au-dessus de la limite (tolérance 10 %, 5 km/h au moins), 2 points par excès d'au moins 5 s et 3 points par freinage brusque (≤ -3,5 m/s²), ces deux derniers pour 100 km (base minimale 30 km). Limite retenue : zone, sinon dernier panneau, sinon limite du tronçon ; annotations validées seulement. Score du mois = moyenne pondérée par la distance. À ajuster avec le pilote.
+- **Offre pilote** : `python -m scripts.grant_pilot --org <id> --vehicules 5 --jours 60 --offre flotte_essentiel_mois` ouvre un abonnement offert, sans paiement.
 - **Consentements** : la trace d'un trajet est refusée (code 451) sans l'accord du conducteur ; le partage du score avec un assureur ou un employeur a son propre consentement.

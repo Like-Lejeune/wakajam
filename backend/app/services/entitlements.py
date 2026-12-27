@@ -13,7 +13,8 @@ from app.models.enums import Feature, MemberRole, SubscriptionStatus
 FREE_FEATURES = {Feature.alertes_securite, Feature.signalements, Feature.hors_ligne_un_axe}
 
 # Réservés aux propriétaires et gestionnaires d'une organisation (pas aux chauffeurs)
-MANAGER_ONLY = {Feature.tableau_de_bord_flotte, Feature.acces_api, Feature.rapports_donnees, Feature.lieux_partenaires}
+MANAGER_ONLY = {Feature.tableau_de_bord_flotte, Feature.suivi_en_direct, Feature.acces_api, Feature.rapports_donnees,
+                Feature.lieux_partenaires}
 
 
 def _now() -> datetime:
