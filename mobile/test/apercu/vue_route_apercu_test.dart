@@ -45,7 +45,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
         home: RoadView(
-          active: false,
+          active: true,
           pk: 42620,
           pkAt: DateTime.now(),
           speedKmh: 72,
@@ -55,6 +55,7 @@ void main() {
         ),
       ));
       await expectLater(find.byType(RoadView), matchesGoldenFile('vue_route_$name.png'));
+      await tester.pumpWidget(const SizedBox()); // arrête le défilement
     });
   }
 }
