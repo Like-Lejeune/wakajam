@@ -56,13 +56,25 @@ void main() {
       theme: buildWakaTheme(Brightness.light),
       home: LoginScreen(api: api(), initialMode: mode, onSignedIn: (_) {}),
     ));
+    // Charge réellement le logo avant la capture
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pumpAndSettle();
+  }
+
+  /// Termine les animations (libellés des champs, case cochée) et retire le curseur.
+  Future<void> settle(WidgetTester tester) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
   }
 
   testWidgets('aperçu connexion', (tester) async {
     await show(tester, AuthMode.connexion);
     await tester.enterText(find.widgetWithText(TextFormField, 'Numéro de téléphone'), '677 12 34 56');
-    await tester.pump();
+    await settle(tester);
     await expectLater(find.byType(LoginScreen), matchesGoldenFile('connexion.png'));
   });
 
@@ -72,7 +84,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Numéro de téléphone'), '677 12 34 56');
     await tester.enterText(find.widgetWithText(TextFormField, 'Choisissez un mot de passe'), 'motdepasse');
     await tester.tap(find.byType(Checkbox));
-    await tester.pump();
+    await settle(tester);
     await expectLater(find.byType(LoginScreen), matchesGoldenFile('inscription.png'));
   });
 
@@ -86,7 +98,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     await tester.enterText(find.widgetWithText(TextFormField, 'Code à 6 chiffres'), '4821');
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 400));
     await expectLater(find.byType(LoginScreen), matchesGoldenFile('code_sms.png'));
     await tester.pumpWidget(const SizedBox());
   });
