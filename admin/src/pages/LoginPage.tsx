@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api } from "../api/client";
+import { api, type BipCheck } from "../api/client";
 import logo from "../assets/wakajam-logo.svg";
 import { useAuth } from "../auth/AuthContext";
 
 type Mode = "login" | "register" | "reset";
 
+const fmt = (p: string) => (/^\d{9}$/.test(p) ? `${p.slice(0, 3)} ${p.slice(3, 5)} ${p.slice(5, 7)} ${p.slice(7)}` : p);
+
 /** Connexion pour tous : l'équipe WakaJam arrive sur l'administration, les gérants de flotte sur leur espace.
- *  Inscription : nom, numéro vérifié par un code SMS, mot de passe, conditions acceptées. */
+ *  Inscription libre (nom, numéro, mot de passe, conditions) ; mot de passe oublié par un bip gratuit. */
 export default function LoginPage() {
   const { login, signIn } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
@@ -14,34 +16,26 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [terms, setTerms] = useState(false);
-  const [code, setCode] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [debugCode, setDebugCode] = useState<string | null>(null);
-  const [resendLeft, setResendLeft] = useState(0);
+  const [bip, setBip] = useState<BipCheck | null>(null);
+  const [bipState, setBipState] = useState<string>("en_attente");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Pendant le bip : on interroge le serveur toutes les 3 secondes
   useEffect(() => {
-    if (resendLeft <= 0) return;
-    const t = window.setTimeout(() => setResendLeft((n) => n - 1), 1000);
-    return () => window.clearTimeout(t);
-  }, [resendLeft]);
+    if (!bip || bipState !== "en_attente") return;
+    const t = window.setInterval(() => {
+      api.bipState(bip).then((r) => setBipState(r.state)).catch(() => undefined);
+    }, 3000);
+    return () => window.clearInterval(t);
+  }, [bip, bipState]);
 
   function switchMode(m: Mode) {
     setMode(m);
-    setSentTo(null);
-    setCode("");
+    setBip(null);
+    setBipState("en_attente");
     setPassword("");
     setError(null);
-    setDebugCode(null);
-  }
-
-  async function sendCode() {
-    const res = await api.requestCode(sentTo ?? phone, mode === "register" ? "inscription" : "mot_de_passe");
-    setSentTo(res.phone);
-    setDebugCode(res.debug_code);
-    setCode("");
-    setResendLeft(res.resend_in);
   }
 
   async function run(fn: () => Promise<void>) {
@@ -56,32 +50,32 @@ export default function LoginPage() {
     }
   }
 
+  const confirmed = bipState === "confirmee";
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     await run(async () => {
       if (mode === "login") return login(phone.trim(), password);
-      if (!sentTo) {
-        if (mode === "register" && !terms) throw new Error("Acceptez les conditions d'utilisation pour continuer.");
-        return sendCode();
+      if (mode === "register") {
+        if (!terms) throw new Error("Acceptez les conditions d'utilisation pour continuer.");
+        const { access_token } = await api.register({ phone, full_name: fullName.trim(), password, accept_terms: true });
+        return signIn(access_token);
       }
-      const { access_token } =
-        mode === "register"
-          ? await api.register({ phone: sentTo, full_name: fullName.trim(), password, code: code.trim(), accept_terms: true })
-          : await api.resetPassword({ phone: sentTo, code: code.trim(), new_password: password });
+      if (!bip) {
+        setBip(await api.passwordBip(phone));
+        setBipState("en_attente");
+        return;
+      }
+      const { access_token } = await api.resetPassword({ check_id: bip.check_id, secret: bip.secret, new_password: password });
       await signIn(access_token);
     });
   }
 
-  const title =
-    mode === "login" ? "Espace WakaJam" : mode === "register" ? (sentTo ? "Vérifier votre numéro" : "Créer un compte") : "Mot de passe oublié";
+  const title = mode === "login" ? "Espace WakaJam" : mode === "register" ? "Créer un compte" : "Mot de passe oublié";
+  const showPhone = mode !== "reset" || !bip;
+  const showPassword = mode !== "reset" || confirmed;
   const action =
-    mode === "login"
-      ? "Se connecter"
-      : !sentTo
-        ? "Recevoir le code par SMS"
-        : mode === "register"
-          ? "Créer mon compte"
-          : "Changer le mot de passe";
+    mode === "login" ? "Se connecter" : mode === "register" ? "Créer mon compte" : !bip ? "Continuer" : confirmed ? "Changer le mot de passe" : null;
 
   return (
     <div className="center">
@@ -90,51 +84,59 @@ export default function LoginPage() {
         <h1>{title}</h1>
         <p className="muted small">
           {mode === "login" && "Agences et transporteurs : gérez votre flotte. Équipe WakaJam : administration."}
-          {mode === "register" && !sentTo && "Votre numéro sera vérifié par SMS. Le même compte sert dans l'application WakaJam."}
-          {mode === "reset" && !sentTo && "Recevez un code par SMS pour choisir un nouveau mot de passe."}
-          {sentTo && `Code envoyé par SMS au ${sentTo}.`}
+          {mode === "register" && "Gratuit. Le même compte sert dans l'application WakaJam."}
+          {mode === "reset" && !bip && "Prouvez que ce numéro est le vôtre avec un bip gratuit."}
+          {mode === "reset" && bip && confirmed && "Bip reçu. Choisissez votre nouveau mot de passe."}
         </p>
 
-        {!sentTo && (
-          <>
-            {mode === "register" && (
-              <label>
-                Nom et prénom
-                <input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" required minLength={2} />
-              </label>
-            )}
-            <label>
-              Téléphone
-              <input
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoComplete={mode === "login" ? "username" : "tel"}
-                inputMode="tel"
-                placeholder="6XX XX XX XX"
-                required
-              />
-            </label>
-          </>
-        )}
-
-        {sentTo && (
+        {mode === "register" && (
           <label>
-            Code à 6 chiffres
+            Nom et prénom
+            <input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" required minLength={2} />
+          </label>
+        )}
+        {showPhone && (
+          <label>
+            Téléphone
             <input
-              className="code-input"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              autoComplete={mode === "login" ? "username" : "tel"}
+              inputMode="tel"
+              placeholder="6XX XX XX XX"
               required
-              autoFocus
             />
-            {debugCode && <span className="small muted">Serveur de démonstration : code {debugCode}</span>}
           </label>
         )}
 
-        {(mode === "login" || (mode === "register" && !sentTo) || (mode === "reset" && sentTo)) && (
+        {mode === "reset" && bip && !confirmed && (
+          <div className="bip">
+            {bipState === "expiree" ? (
+              <>
+                <p>Le délai est dépassé, aucun bip n'a été reçu.</p>
+                <button type="button" onClick={() => switchMode("reset")}>
+                  Recommencer
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="small">Depuis le {fmt(bip.phone)}, bipez le :</p>
+                <p className="bip-number">{fmt(bip.bip_number)}</p>
+                <p className="small muted">L'appel est coupé tout de suite : c'est gratuit.</p>
+                <p className="small">
+                  <span className="spinner" /> En attente de votre bip…
+                </p>
+                {bip.simulation && (
+                  <button type="button" className="link small" onClick={() => api.simulateBip(bip).then((r) => setBipState(r.state))}>
+                    Serveur de démonstration : simuler le bip
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {showPassword && (
           <label>
             {mode === "login" ? "Mot de passe" : mode === "register" ? "Choisissez un mot de passe" : "Nouveau mot de passe"}
             <input
@@ -149,7 +151,7 @@ export default function LoginPage() {
           </label>
         )}
 
-        {mode === "register" && !sentTo && (
+        {mode === "register" && (
           <label className="check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
             <span>
@@ -160,20 +162,12 @@ export default function LoginPage() {
         )}
 
         {error && <p className="error">{error}</p>}
-        <button className="primary" disabled={busy}>
-          {busy ? "Un instant…" : action}
-        </button>
-
-        {sentTo && (
-          <div className="row between">
-            <button type="button" className="link small" disabled={busy || resendLeft > 0} onClick={() => run(sendCode)}>
-              {resendLeft > 0 ? `Renvoyer le code (${resendLeft} s)` : "Renvoyer le code"}
-            </button>
-            <button type="button" className="link small" onClick={() => { setSentTo(null); setError(null); }}>
-              Changer de numéro
-            </button>
-          </div>
+        {action && (
+          <button className="primary" disabled={busy}>
+            {busy ? "Un instant…" : action}
+          </button>
         )}
+
         {mode === "login" ? (
           <>
             <button type="button" className="link" onClick={() => switchMode("register")}>

@@ -20,9 +20,12 @@ uvicorn app.main:app --reload              # documentation : http://localhost:80
 
 | Méthode | Chemin | Rôles | Rôle de l'endpoint |
 | --- | --- | --- | --- |
-| POST | `/auth/code` | public | Envoie un code SMS à 6 chiffres (`inscription` ou `mot_de_passe`) ; 1 par minute, 5 par heure (429) |
-| POST | `/auth/register` | public | Inscription (toujours en conducteur) : nom, numéro, mot de passe, code SMS, conditions acceptées ; renvoie un jeton |
-| POST | `/auth/password/reset` | public | Nouveau mot de passe avec le code SMS ; renvoie un jeton |
+| POST | `/auth/register` | public | Inscription libre (toujours en conducteur) : nom, numéro, mot de passe, conditions acceptées ; renvoie un jeton |
+| POST | `/me/phone/verify` | connecté | Vérifier son numéro : renvoie le numéro WakaJam à biper et un secret de suivi |
+| POST | `/auth/password/bip` | public | Mot de passe oublié, étape 1 : même réponse que le numéro ait un compte ou non |
+| GET | `/auth/bip/{id}?secret=` | public | État de la vérification : en attente, confirmée, expirée, utilisée |
+| POST | `/auth/password/reset` | public | Mot de passe oublié, étape 2 (après le bip) ; renvoie un jeton |
+| POST | `/passerelle/appels` | passerelle (`X-Passerelle-Token`) | Appel reçu par la passerelle : confirme les vérifications en attente pour ce numéro |
 | POST | `/auth/login` | tous | Connexion par téléphone et mot de passe, renvoie un jeton |
 | GET | `/auth/me` | connecté | Compte courant |
 | POST / GET | `/users` | admin / admin, superviseur | Créer et lister les comptes |
@@ -92,16 +95,27 @@ Prochaine étape : traitement des traces (vitesses habituelles par tronçon, poi
 
 ## Identification des comptes
 
-Le minimum demandé à l'inscription (application et site) :
+**Inscription libre.** On demande le nom et prénom, le numéro, un mot de passe de 8 caractères au moins, et l'acceptation des conditions (date et version enregistrées). Le guide gratuit ne demande rien de plus.
 
-- **nom et prénom** ;
-- **numéro de téléphone vérifié** par un code SMS. Le code a 6 chiffres, expire après 10 minutes et accepte 5 essais. Le serveur ne garde que son empreinte. Une nouvelle demande annule le code précédent ;
-- **mot de passe** de 8 caractères au moins ;
-- **conditions d'utilisation acceptées** : la date et la version sont enregistrées.
+**Vérification du numéro, seulement quand elle sert.** Il y a deux façons de vérifier un numéro, toutes deux gratuites :
 
-Les numéros sont normalisés (`app/core/phone.py`) : `+237 677-12-34-56` devient `677123456`. Les numéros étrangers sont gardés sous la forme `+indicatif…`. La connexion accepte toutes les écritures, et les comptes créés avant la normalisation restent accessibles. « Mot de passe oublié » répond de la même façon que le numéro ait un compte ou non.
+- **Bip** : l'utilisateur appelle le numéro WakaJam depuis sa puce. La passerelle (`passerelle/`, un téléphone Android) rejette l'appel, donc l'appelant ne paie rien, et transmet le numéro appelant au serveur.
+- **Paiement mobile money** : un paiement réussi depuis le numéro du compte vérifie ce numéro.
 
-Envoi des SMS (`app/services/sms.py`) : le fournisseur `console` écrit le code dans les journaux du serveur, ce qui suffit pour le développement. **Un fournisseur réel est à brancher avant la sortie publique** (agrégateur local, Orange, MTN). `OTP_DEBUG=true` renvoie le code dans la réponse : à réserver aux tests et aux démonstrations, jamais en production.
+Elle est exigée dans deux cas :
+
+- **Rejoindre une flotte** : un gérant ne peut ajouter qu'un compte vérifié (sinon 409, avec la marche à suivre).
+- **Mot de passe oublié** : un bip depuis le numéro du compte.
+
+Une vérification expire après 10 minutes. Un numéro peut en lancer 10 par heure au maximum. Le secret remis au demandeur empêche un tiers de suivre ou d'utiliser sa vérification. Limite connue : un numéro appelant peut en théorie être usurpé, donc le bip vaut moins qu'un SMS. Il est réservé à ces deux usages.
+
+**Réglages :**
+
+- `BIP_NUMBER` : numéro affiché, celui de la puce de la passerelle.
+- `BIP_GATEWAY_TOKEN` : secret partagé avec la passerelle.
+- `BIP_SIMULATION=true` : permet de confirmer un bip sans appel, pour les tests et les démonstrations. Jamais en production.
+
+**Numéros normalisés** (`app/core/phone.py`) : `+237 677-12-34-56` devient `677123456`, et les numéros étrangers sont gardés en `+indicatif…`. La connexion accepte toutes les écritures.
 
 ## Monétisation
 

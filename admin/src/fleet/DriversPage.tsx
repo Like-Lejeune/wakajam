@@ -64,8 +64,8 @@ export default function DriversPage() {
       </form>
       {error && <p className="error">{error}</p>}
       <p className="muted small">
-        Pas encore de compte ? Le chauffeur s'inscrit dans l'application WakaJam ou sur ce site avec son numéro, puis vous
-        l'ajoutez ici. Un gestionnaire voit et gère la flotte comme vous.
+        Le chauffeur s'inscrit dans l'application WakaJam, puis vérifie son numéro (Menu → Vérifier mon numéro : un bip
+        gratuit). Vous l'ajoutez ensuite ici. Un gestionnaire voit et gère la flotte comme vous.
       </p>
 
       <div className="card">

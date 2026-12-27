@@ -91,12 +91,20 @@ système peut couper le guidage écran éteint.
 
 ## Connexion et inscription
 
-L'écran d'accueil propose trois parcours :
-
+- **Créer un compte** : nom et prénom, numéro, mot de passe et acceptation des conditions (résumé consultable). Aucun code à attendre.
 - **Se connecter** avec son numéro, quelle que soit son écriture (`+237 699…`, `699 00 11 22`…).
-- **Créer un compte** : nom et prénom, numéro, mot de passe et acceptation des conditions, avec un résumé consultable dans l'application. Ensuite, un code reçu par SMS confirme le numéro. Le code peut être renvoyé après le délai, et le numéro peut être changé.
-- **Mot de passe oublié** : un code SMS, puis le nouveau mot de passe.
+- **Mot de passe oublié** : l'application affiche le numéro WakaJam à biper (bouton « Biper maintenant »). L'appel est coupé tout de suite, donc gratuit. Dès que le bip est reçu, on choisit le nouveau mot de passe.
+- **Menu → Vérifier mon numéro** : même bip. C'est nécessaire pour être ajouté à la flotte de son employeur. Un paiement mobile money depuis son numéro vérifie aussi le compte.
 
-Le même compte sert dans l'espace flotte du site : un gérant ajoute ses chauffeurs par leur numéro vérifié. L'accord pour envoyer ses trajets reste demandé au premier départ.
+Le bouton « Biper maintenant » ouvre le composeur (paquet `url_launcher`). Dans `android/app/src/main/AndroidManifest.xml`, ajouter dans `<manifest>` :
 
-Si le serveur tourne avec `OTP_DEBUG=true` (démonstration), le code s'affiche sous le champ de saisie.
+```xml
+<queries>
+  <intent>
+    <action android:name="android.intent.action.DIAL" />
+    <data android:scheme="tel" />
+  </intent>
+</queries>
+```
+
+Sur un serveur de démonstration (`BIP_SIMULATION=true`), un bouton permet de simuler le bip.

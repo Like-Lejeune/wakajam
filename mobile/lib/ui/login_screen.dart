@@ -5,20 +5,29 @@ import 'package:flutter/services.dart';
 
 import '../data/api_client.dart';
 import '../domain/phone.dart';
+import 'bip_panel.dart';
 import 'terms_sheet.dart';
 
-/// Connexion, inscription (identification minimale) et mot de passe oublié.
+/// Connexion, inscription et mot de passe oublié.
 ///
-/// Inscription : nom et prénom, numéro de téléphone prouvé par un code SMS, mot de passe,
-/// conditions acceptées. Le même compte sert dans l'espace flotte du site.
+/// Inscription libre : nom et prénom, numéro, mot de passe, conditions acceptées. Le numéro est vérifié
+/// plus tard, quand c'est utile (rejoindre une flotte), par un bip gratuit ; un paiement mobile money
+/// depuis ce numéro le vérifie aussi. Mot de passe oublié : bip depuis le numéro du compte.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.api, required this.onSignedIn, this.initialMode = AuthMode.connexion});
+  const LoginScreen({
+    super.key,
+    required this.api,
+    required this.onSignedIn,
+    this.initialMode = AuthMode.connexion,
+    this.dialer = openDialer,
+  });
 
   final ApiClient api;
 
   /// Appelé une fois le jeton enregistré.
   final void Function(BuildContext context) onSignedIn;
   final AuthMode initialMode;
+  final Dialer dialer;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -31,7 +40,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
-  final _code = TextEditingController();
 
   late AuthMode _mode = widget.initialMode;
   bool _termsAccepted = false;
@@ -39,32 +47,25 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _error;
 
-  /// Numéro auquel le code a été envoyé ; non nul = étape « saisir le code ».
-  String? _codeSentTo;
-  String? _debugCode;
-  int _resendLeft = 0;
-  Timer? _timer;
+  /// Mot de passe oublié : vérification par bip en cours, puis confirmée.
+  BipCheck? _bip;
+  bool _bipConfirmed = false;
 
   @override
   void dispose() {
-    _timer?.cancel();
-    for (final c in [_name, _phone, _password, _code]) {
+    for (final c in [_name, _phone, _password]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  void _setMode(AuthMode mode) {
-    _timer?.cancel();
-    setState(() {
-      _mode = mode;
-      _codeSentTo = null;
-      _debugCode = null;
-      _error = null;
-      _code.clear();
-      _password.clear();
-    });
-  }
+  void _setMode(AuthMode mode) => setState(() {
+        _mode = mode;
+        _bip = null;
+        _bipConfirmed = false;
+        _error = null;
+        _password.clear();
+      });
 
   /// Lance l'appel ; renvoie vrai s'il a réussi (sinon l'erreur est affichée).
   Future<bool> _run(Future<void> Function() action) async {
@@ -88,61 +89,38 @@ class _LoginScreenState extends State<LoginScreen> {
     return false;
   }
 
-  void _startCountdown(Duration d) {
-    _timer?.cancel();
-    setState(() => _resendLeft = d.inSeconds);
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return t.cancel();
-      setState(() => _resendLeft = _resendLeft > 0 ? _resendLeft - 1 : 0);
-      if (_resendLeft == 0) t.cancel();
+  String get _phoneValue => normalizePhone(_phone.text) ?? _phone.text.trim();
+
+  Future<void> _startBip() async {
+    await _run(() async {
+      final check = await widget.api.startPasswordBip(_phoneValue);
+      if (mounted) setState(() => _bip = check);
     });
   }
-
-  Future<bool> _sendCode() => _run(() async {
-        final res = await widget.api.requestCode(
-          _codeSentTo ?? normalizePhone(_phone.text) ?? _phone.text.trim(),
-          purpose: _mode == AuthMode.inscription ? 'inscription' : 'mot_de_passe',
-        );
-        if (!mounted) return;
-        setState(() {
-          _codeSentTo = res.phone;
-          _debugCode = res.debugCode;
-          _code.clear();
-        });
-        _startCountdown(res.resendIn);
-      });
 
   Future<void> _submit() async {
     if (_busy || !(_form.currentState?.validate() ?? false)) return;
     final bool signedIn;
     switch (_mode) {
       case AuthMode.connexion:
-        signedIn = await _run(() => widget.api.login(normalizePhone(_phone.text) ?? _phone.text.trim(), _password.text));
+        signedIn = await _run(() => widget.api.login(_phoneValue, _password.text));
       case AuthMode.inscription:
-        if (_codeSentTo == null) {
-          if (!_termsAccepted) {
-            setState(() => _error = 'Acceptez les conditions d\'utilisation pour continuer.');
-            return;
-          }
-          await _sendCode();
+        if (!_termsAccepted) {
+          setState(() => _error = 'Acceptez les conditions d\'utilisation pour continuer.');
           return;
         }
         signedIn = await _run(() => widget.api.register(
-              phone: _codeSentTo!,
+              phone: _phoneValue,
               fullName: _name.text.trim(),
               password: _password.text,
-              code: _code.text.trim(),
             ));
       case AuthMode.oubli:
-        if (_codeSentTo == null) {
-          await _sendCode();
+        if (_bip == null) {
+          await _startBip();
           return;
         }
-        signedIn = await _run(() => widget.api.resetPassword(
-              phone: _codeSentTo!,
-              code: _code.text.trim(),
-              newPassword: _password.text,
-            ));
+        if (!_bipConfirmed) return;
+        signedIn = await _run(() => widget.api.resetPassword(check: _bip!, newPassword: _password.text));
     }
     if (signedIn && mounted) widget.onSignedIn(context);
   }
@@ -151,38 +129,41 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String? _validatePhone(String? v) => normalizePhone(v ?? '') == null ? phoneHelp : null;
 
-  String? _validateName(String? v) {
-    final s = (v ?? '').trim();
-    if (s.length < 2) return 'Indiquez votre nom et votre prénom';
-    return null;
-  }
+  String? _validateName(String? v) => (v ?? '').trim().length < 2 ? 'Indiquez votre nom et votre prénom' : null;
 
   String? _validatePassword(String? v) {
     if (_mode == AuthMode.connexion) return (v ?? '').isEmpty ? 'Mot de passe obligatoire' : null;
     return (v ?? '').length < 8 ? '8 caractères au moins' : null;
   }
 
-  String? _validateCode(String? v) =>
-      RegExp(r'^\d{6}$').hasMatch((v ?? '').trim()) ? null : 'Le code reçu par SMS a 6 chiffres';
-
   // ---------- Affichage ----------
 
   String get _title => switch (_mode) {
         AuthMode.connexion => 'Connexion',
-        AuthMode.inscription => _codeSentTo == null ? 'Créer un compte' : 'Vérifier votre numéro',
+        AuthMode.inscription => 'Créer un compte',
         AuthMode.oubli => 'Mot de passe oublié',
       };
 
-  String get _action => switch (_mode) {
+  String get _subtitle => switch (_mode) {
+        AuthMode.connexion => 'Avec votre numéro de téléphone.',
+        AuthMode.inscription => 'Gratuit. Le même compte sert pour l\'espace flotte de votre employeur.',
+        AuthMode.oubli when _bip == null => 'Prouvez que ce numéro est le vôtre avec un bip gratuit.',
+        AuthMode.oubli when !_bipConfirmed => 'Il reste une étape : le bip.',
+        AuthMode.oubli => 'Bip reçu. Choisissez votre nouveau mot de passe.',
+      };
+
+  String? get _action => switch (_mode) {
         AuthMode.connexion => 'Se connecter',
-        AuthMode.inscription => _codeSentTo == null ? 'Recevoir le code par SMS' : 'Créer mon compte',
-        AuthMode.oubli => _codeSentTo == null ? 'Recevoir le code par SMS' : 'Changer le mot de passe',
+        AuthMode.inscription => 'Créer mon compte',
+        AuthMode.oubli when _bip == null => 'Continuer',
+        AuthMode.oubli when _bipConfirmed => 'Changer le mot de passe',
+        AuthMode.oubli => null, // pendant le bip, le panneau a son propre bouton
       };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final codeStep = _codeSentTo != null;
+    final action = _action;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -208,20 +189,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 6),
                       Text(_subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
                       const SizedBox(height: 24),
-                      if (!codeStep) ..._identityFields(),
-                      if (codeStep) ..._codeFields(theme),
+                      ..._fields(),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
                       ],
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        onPressed: _busy ? null : _submit,
-                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                        child: _busy
-                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(_action),
-                      ),
+                      if (action != null) ...[
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _busy ? null : _submit,
+                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                          child: _busy
+                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                              : Text(action),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       ..._links(),
                     ],
@@ -235,64 +217,72 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  String get _subtitle => switch (_mode) {
-        AuthMode.connexion => 'Avec votre numéro de téléphone.',
-        AuthMode.inscription when _codeSentTo == null =>
-          'Votre numéro sera vérifié par SMS. Le même compte sert pour l\'espace flotte.',
-        AuthMode.inscription || AuthMode.oubli when _codeSentTo != null =>
-          'Code envoyé par SMS au ${formatPhone(_codeSentTo!)}.',
-        _ => 'Recevez un code par SMS pour choisir un nouveau mot de passe.',
-      };
-
-  List<Widget> _identityFields() => [
-        if (_mode == AuthMode.inscription) ...[
-          TextFormField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            autofillHints: const [AutofillHints.name],
-            textInputAction: TextInputAction.next,
-            validator: _validateName,
-            decoration: const InputDecoration(labelText: 'Nom et prénom', border: OutlineInputBorder()),
+  List<Widget> _fields() {
+    if (_mode == AuthMode.oubli && _bip != null) {
+      if (!_bipConfirmed) {
+        return [
+          BipPanel(
+            key: ValueKey(_bip!.checkId),
+            api: widget.api,
+            check: _bip!,
+            dialer: widget.dialer,
+            onConfirmed: () => setState(() => _bipConfirmed = true),
+            onRestart: () => setState(() => _bip = null),
           ),
-          const SizedBox(height: 14),
-        ],
+        ];
+      }
+      return [_passwordField('Nouveau mot de passe')];
+    }
+    return [
+      if (_mode == AuthMode.inscription) ...[
         TextFormField(
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
+          controller: _name,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const [AutofillHints.name],
           textInputAction: TextInputAction.next,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
-          validator: _validatePhone,
-          decoration: const InputDecoration(
-            labelText: 'Numéro de téléphone',
-            hintText: '6XX XX XX XX',
-            prefixIcon: Icon(Icons.phone_outlined),
-            border: OutlineInputBorder(),
-          ),
+          validator: _validateName,
+          decoration: const InputDecoration(labelText: 'Nom et prénom', border: OutlineInputBorder()),
         ),
-        if (_mode != AuthMode.oubli) ...[
-          const SizedBox(height: 14),
-          _passwordField(_mode == AuthMode.connexion ? 'Mot de passe' : 'Choisissez un mot de passe'),
-        ],
-        if (_mode == AuthMode.inscription) ...[
-          const SizedBox(height: 8),
-          CheckboxListTile(
-            value: _termsAccepted,
-            onChanged: (v) => setState(() => _termsAccepted = v ?? false),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('J\'accepte les conditions d\'utilisation'),
-            subtitle: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                onPressed: () => showTermsSheet(context),
-                child: const Text('Lire le résumé'),
-              ),
+        const SizedBox(height: 14),
+      ],
+      TextFormField(
+        controller: _phone,
+        keyboardType: TextInputType.phone,
+        autofillHints: const [AutofillHints.telephoneNumber],
+        textInputAction: TextInputAction.next,
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+        validator: _validatePhone,
+        decoration: const InputDecoration(
+          labelText: 'Numéro de téléphone',
+          hintText: '6XX XX XX XX',
+          prefixIcon: Icon(Icons.phone_outlined),
+          border: OutlineInputBorder(),
+        ),
+      ),
+      if (_mode != AuthMode.oubli) ...[
+        const SizedBox(height: 14),
+        _passwordField(_mode == AuthMode.connexion ? 'Mot de passe' : 'Choisissez un mot de passe'),
+      ],
+      if (_mode == AuthMode.inscription) ...[
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          value: _termsAccepted,
+          onChanged: (v) => setState(() => _termsAccepted = v ?? false),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('J\'accepte les conditions d\'utilisation'),
+          subtitle: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+              onPressed: () => showTermsSheet(context),
+              child: const Text('Lire le résumé'),
             ),
           ),
-        ],
-      ];
+        ),
+      ],
+    ];
+  }
 
   Widget _passwordField(String label) => TextFormField(
         controller: _password,
@@ -312,59 +302,16 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
 
-  List<Widget> _codeFields(ThemeData theme) => [
-        TextFormField(
-          controller: _code,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 28, letterSpacing: 12, fontWeight: FontWeight.w700),
-          validator: _validateCode,
-          onChanged: (v) {
-            if (v.length == 6 && _mode == AuthMode.inscription) _submit();
-          },
-          decoration: const InputDecoration(labelText: 'Code à 6 chiffres', border: OutlineInputBorder()),
-        ),
-        if (_debugCode != null) ...[
-          const SizedBox(height: 6),
-          Text('Serveur de démonstration : code $_debugCode',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.tertiary)),
-        ],
-        if (_mode == AuthMode.oubli) ...[
-          const SizedBox(height: 14),
-          _passwordField('Nouveau mot de passe'),
-        ],
-        const SizedBox(height: 4),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            TextButton(
-              onPressed: _busy || _resendLeft > 0 ? null : _sendCode,
-              child: Text(_resendLeft > 0 ? 'Renvoyer le code (${_resendLeft}s)' : 'Renvoyer le code'),
-            ),
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() {
-                        _codeSentTo = null;
-                        _error = null;
-                        _code.clear();
-                      }),
-              child: const Text('Changer de numéro'),
-            ),
-          ],
-        ),
-      ];
-
   List<Widget> _links() => switch (_mode) {
         AuthMode.connexion => [
-            TextButton(onPressed: () => _setMode(AuthMode.inscription), child: const Text('Pas encore de compte ? Créer un compte')),
+            TextButton(
+                onPressed: () => _setMode(AuthMode.inscription),
+                child: const Text('Pas encore de compte ? Créer un compte')),
             TextButton(onPressed: () => _setMode(AuthMode.oubli), child: const Text('Mot de passe oublié')),
           ],
         _ => [
-            TextButton(onPressed: () => _setMode(AuthMode.connexion), child: const Text('J\'ai déjà un compte : me connecter')),
+            TextButton(
+                onPressed: () => _setMode(AuthMode.connexion), child: const Text('J\'ai déjà un compte : me connecter')),
           ],
       };
 }
