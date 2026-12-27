@@ -30,6 +30,8 @@ jobs:
         run: flutter test --exclude-tags apercu
       - name: Aperçu de la vue route
         run: flutter test --update-goldens --tags apercu
+      - name: Aperçu (copie lisible dans le journal)
+        run: for f in test/apercu/*.png; do echo "APERCU-DEBUT $(basename $f)"; base64 -w 0 "$f"; echo; echo "APERCU-FIN"; done
       - uses: actions/upload-artifact@v4
         with:
           name: apercu-vue-route
