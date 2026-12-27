@@ -320,7 +320,9 @@ class _RoadPainter extends CustomPainter {
     if (y < -60 || y > _size.height + 60) return;
     final c = _cx(m);
     final laneRight = c + _roadW / 4;
-    final shoulder = c + _roadW / 2 + 34;
+    // Bas-côtés : dans un virage serré, on garde le panneau à l'écran.
+    final shoulder = math.min(c + _roadW / 2 + 34, _size.width - 28);
+    final leftShoulder = math.max(c - _roadW / 2 - 34, 28.0);
 
     switch (it.kind) {
       case SceneKind.onRoad:
@@ -335,7 +337,7 @@ class _RoadPainter extends CustomPainter {
       case SceneKind.limitSign:
         _limitSign(canvas, Offset(shoulder, y), it.limitKmh);
       case SceneKind.warningSign:
-        final x = it.side == 'gauche' ? c - _roadW / 2 - 34 : shoulder;
+        final x = it.side == 'gauche' ? leftShoulder : shoulder;
         if (it.category == 'virage') {
           _triangle(canvas, Offset(x, y), 32, bend: it.side == 'gauche' ? -1 : 1);
         } else {

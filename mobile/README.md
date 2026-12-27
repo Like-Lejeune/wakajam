@@ -18,6 +18,24 @@ flutter test                      # tests de la localisation et du moteur d'aler
 `flutter create .` ne remplace pas les fichiers existants de `lib/` ni `pubspec.yaml`.
 Supprimer le `test/widget_test.dart` qu'il génère (il cible l'application d'exemple).
 
+## Écran de conduite : vue route
+
+Par défaut, l'écran de conduite montre la route vue de dessus, de nuit (`lib/ui/road_view.dart`) :
+la chaussée défile sous la voiture à la vitesse mesurée, les virages suivent le tracé de l'axe, et les
+dangers, panneaux, ponts et lieux utiles du paquet hors ligne (plus les signalements en cours) sont placés
+selon leur distance devant le conducteur (`lib/domain/road_scene.dart`). Entre deux positions GPS, le dessin
+avance au plus deux secondes à la vitesse mesurée, puis s'arrête. Si le téléphone demande moins
+d'animations, la vue ne défile pas.
+
+L'icône en haut à droite bascule vers la « vue simple » (gros chiffres et boutons) ; le choix est gardé.
+Limites connues : les annotations n'indiquent ni le nombre de voies ni la voie concernée ; la voiture est
+dessinée sur la voie de droite et les dangers sur la chaussée y sont placés aussi.
+
+## Vérification automatique
+
+À chaque envoi sur GitHub qui touche `mobile/`, l'action « Application mobile » lance `flutter analyze`
+et `flutter test`, puis enregistre un aperçu en image de la vue route (`test/apercu/`).
+
 ## Charte
 
 Thème dans `lib/ui/theme.dart` (Forêt, Latérite, Balise, Asphalte, Brume). Polices Sora et Inter embarquées dans
