@@ -309,7 +309,7 @@ class _RoadPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = _roadW - 28
-          ..color = (it.kind == SceneKind.limitSign ? WakaColors.balise : WakaColors.laterite).withOpacity(0.10),
+          ..color = (it.kind == SceneKind.limitSign ? WakaColors.balise : WakaColors.laterite).withValues(alpha: 0.10),
       );
     }
   }
@@ -356,7 +356,7 @@ class _RoadPainter extends CustomPainter {
 
   void _pothole(Canvas canvas, Offset o) {
     final r = Rect.fromCenter(center: o, width: 46, height: 26);
-    canvas.drawOval(r.inflate(8), Paint()..color = WakaColors.laterite.withOpacity(0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    canvas.drawOval(r.inflate(8), Paint()..color = WakaColors.laterite.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
     canvas.drawOval(r, Paint()..shader = ui.Gradient.radial(o, 23, [const Color(0xFF050706), const Color(0xFF2A312F)]));
     canvas.drawOval(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = WakaColors.laterite);
   }
@@ -364,7 +364,7 @@ class _RoadPainter extends CustomPainter {
   void _rough(Canvas canvas, Offset o) {
     final r = RRect.fromRectAndRadius(Rect.fromCenter(center: o, width: _roadW - 50, height: 34), const Radius.circular(8));
     canvas.drawRRect(r, Paint()..color = const Color(0xFF2A312F));
-    canvas.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = WakaColors.laterite.withOpacity(0.8));
+    canvas.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = WakaColors.laterite.withValues(alpha: 0.8));
     final crack = Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xFF0B0F0E);
     final p = Path()
       ..moveTo(o.dx - 50, o.dy - 6)
@@ -380,7 +380,7 @@ class _RoadPainter extends CustomPainter {
       ..lineTo(o.dx + s / 2, o.dy + s / 2.6)
       ..lineTo(o.dx - s / 2, o.dy + s / 2.6)
       ..close();
-    canvas.drawPath(p, Paint()..color = WakaColors.balise.withOpacity(0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+    canvas.drawPath(p, Paint()..color = WakaColors.balise.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
     canvas.drawPath(p, Paint()..color = Colors.white);
     canvas.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = 4..strokeJoin = StrokeJoin.round..color = WakaColors.laterite);
     final ink = Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round..color = WakaColors.asphalte;
@@ -396,7 +396,7 @@ class _RoadPainter extends CustomPainter {
   }
 
   void _limitSign(Canvas canvas, Offset o, int? limit) {
-    canvas.drawCircle(o, 27, Paint()..color = WakaColors.balise.withOpacity(0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    canvas.drawCircle(o, 27, Paint()..color = WakaColors.balise.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
     canvas.drawCircle(o, 22, Paint()..color = Colors.white);
     canvas.drawCircle(o, 19, Paint()..style = PaintingStyle.stroke..strokeWidth = 6..color = WakaColors.laterite);
     _text(canvas, limit?.toString() ?? '?', o, 15, WakaColors.asphalte, FontWeight.w800, center: true, sora: true);
