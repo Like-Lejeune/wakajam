@@ -100,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<bool> _sendCode() => _run(() async {
         final res = await widget.api.requestCode(
-          _codeSentTo ?? _phone.text,
+          _codeSentTo ?? normalizePhone(_phone.text) ?? _phone.text.trim(),
           purpose: _mode == AuthMode.inscription ? 'inscription' : 'mot_de_passe',
         );
         if (!mounted) return;
