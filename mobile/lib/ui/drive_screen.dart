@@ -168,7 +168,7 @@ class _DriveScreenState extends State<DriveScreen> {
       builder: (context, _) => _roadView ? _roadBody(context) : SafeArea(child: _simpleBody(context)),
     );
     final appBar = AppBar(
-      title: Text(widget.pkg.axisName),
+      title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(widget.pkg.axisName)),
       actions: [
         IconButton(
           tooltip: _roadView ? 'Vue simple' : 'Vue route',
@@ -187,6 +187,7 @@ class _DriveScreenState extends State<DriveScreen> {
 
   String _statusLine(TripController t) {
     if (!t.running) return 'Guidage arrêté';
+    if (t.distanceToAxisM == null) return 'Recherche du GPS…';
     if (!t.onAxis) {
       return 'Hors de l\'axe${t.distanceToAxisM != null ? ' (${t.distanceToAxisM!.round()} m)' : ''} · guidage en pause';
     }
