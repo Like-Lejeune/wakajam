@@ -10,6 +10,7 @@ import '../domain/alert_engine.dart';
 import '../domain/axis_locator.dart';
 import '../domain/models.dart';
 import '../domain/phrases.dart';
+import '../domain/road_scene.dart';
 import '../domain/voice_prefs.dart';
 import 'telemetry_recorder.dart';
 import 'voice_service.dart';
@@ -74,7 +75,15 @@ class TripController extends ChangeNotifier {
   int? currentLimit;
   TravelDirection direction = TravelDirection.unknown;
   String? lastAlert;
+  DateTime? lastAlertAt;
   Position? _lastFix;
+
+  /// Pour la vue route : heure du dernier point sur l'axe (le dessin avance entre deux points GPS),
+  /// éléments visibles autour du conducteur, virage à venir et prochain danger.
+  DateTime? pkAt;
+  List<SceneItem> scene = const [];
+  double bendDeg = 0;
+  ({RoadAnnotation annotation, double distanceM})? nextHazard;
 
   /// Signalement passé à l'instant, à confirmer ou infirmer par le conducteur.
   RoadAnnotation? pendingConfirmation;
@@ -122,6 +131,7 @@ class TripController extends ChangeNotifier {
       _onPosition,
       onError: (Object e) {
         lastAlert = 'Erreur GPS : $e';
+        lastAlertAt = DateTime.now();
         _notify();
       },
     );
@@ -171,12 +181,16 @@ class TripController extends ChangeNotifier {
       }
       onAxis = false;
       currentLimit = null;
+      scene = const [];
+      nextHazard = null;
+      bendDeg = 0;
       _notify();
       return;
     }
     if (!onAxis) voice.sayText(Phrases.axisJoined(pkg.axisName));
     onAxis = true;
     pk = pos.pk;
+    pkAt = DateTime.now();
 
     // Trace enregistrée seulement sur l'axe (rien en ville, rien ailleurs)
     unawaited(recorder.addPoint(
@@ -194,9 +208,13 @@ class TripController extends ChangeNotifier {
 
     for (final alert in _engine.update(pk: pos.pk, speedKmh: speedKmh, direction: direction)) {
       lastAlert = alert.text;
+      lastAlertAt = DateTime.now();
       voice.say(alert);
     }
     currentLimit = _engine.currentLimit(pos.pk, direction);
+    scene = RoadScene.fromEngine(_engine, pos.pk, direction);
+    bendDeg = _locator.bendAhead(pos.pk, direction);
+    nextHazard = _engine.nextHazard(pos.pk, direction);
 
     final toConfirm = _engine.reportToConfirm(pos.pk, direction);
     if (toConfirm != null && pendingConfirmation == null) {
@@ -246,6 +264,7 @@ class TripController extends ChangeNotifier {
         ? 'Vous n\'êtes pas sur l\'axe.'
         : _engine.nextHazardPhrase(at, direction);
     lastAlert = text;
+    lastAlertAt = DateTime.now();
     voice.sayText(text, safety: true);
     _notify();
   }

@@ -45,6 +45,37 @@ class AxisLocator {
   late final List<double> _x;
   late final List<double> _y;
 
+  /// Cap de la route (sens des PK croissants) au point kilométrique donné.
+  double bearingAtPk(double pk) {
+    var lo = 0;
+    var hi = _v.length - 2;
+    if (pk <= _v.first.pk) {
+      hi = 0;
+    } else if (pk >= _v.last.pk) {
+      lo = hi;
+    } else {
+      while (lo < hi) {
+        final mid = (lo + hi + 1) >> 1;
+        if (_v[mid].pk <= pk) {
+          lo = mid;
+        } else {
+          hi = mid - 1;
+        }
+      }
+    }
+    final i = lo;
+    return bearingDeg(_x[i], _y[i], _x[i + 1], _y[i + 1]);
+  }
+
+  /// Virage à venir, en degrés : positif à droite, négatif à gauche, entre -90 et 90.
+  /// Compare le cap de la route ici et à [lookaheadM] devant, dans le sens de circulation.
+  double bendAhead(double pk, TravelDirection dir, {double lookaheadM = 250}) {
+    if (dir == TravelDirection.unknown) return 0;
+    final ahead = dir == TravelDirection.forward ? pk + lookaheadM : pk - lookaheadM;
+    final d = signedAngle(bearingAtPk(pk), bearingAtPk(ahead));
+    return d.clamp(-90.0, 90.0).toDouble();
+  }
+
   AxisPosition locate(double lon, double lat, {double accuracyM = 0}) {
     final (px, py) = _proj.toXY(lon, lat);
     var best = double.infinity;

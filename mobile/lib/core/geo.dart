@@ -26,3 +26,6 @@ double angleDiff(double a, double b) {
   final d = ((a - b) % 360 + 360) % 360;
   return d > 180 ? 360 - d : d;
 }
+
+/// Écart signé de [from] vers [to], entre -180 et 180 degrés (positif = vers la droite).
+double signedAngle(double from, double to) => ((to - from) % 360 + 540) % 360 - 180;
