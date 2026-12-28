@@ -106,7 +106,7 @@ class Track {
   }
 
   /// Virage à droite vers 480 m, puis à gauche vers 950 m.
-  static double headingAt(double s) => 300 + 34 * _s(s, 420, 620) - 26 * _s(s, 900, 1150);
+  static double headingAt(double s) => 300 + 34 * _s(s, 370, 560) - 30 * _s(s, 640, 860);
 
   (double, double) lonLat(double x, double y) =>
       (lon0 + x / (111320 * math.cos(lat0 * math.pi / 180)), lat0 + y / 110540);
@@ -136,7 +136,7 @@ Map<String, dynamic> demoPackage(int id, String name, double len, Track tr) => {
       ],
       'annotations': [
         for (final (i, (c, pk, at)) in [
-          ('virage', 41735.0, {'side': 'droite', 'dangerous': true, 'advised_kmh': 60}),
+          ('virage', 41615.0, {'side': 'droite', 'dangerous': true, 'advised_kmh': 60}),
           ('limitation_vitesse', 41905.0, {'limit_kmh': 50}),
           ('village', 60000.0, <String, Object>{}),
           ('pont', 74000.0, {'narrow': true}),
@@ -187,7 +187,7 @@ void main() {
       'GET /axes/1/package': (_) => demoPackage(1, 'Yaoundé – Douala (N3)', 243000, track),
       'GET /axes/2/package': (_) => demoPackage(2, 'Yaoundé – Bafoussam (N4)', 292000, track),
       'GET /axes/2/reports': (_) => [
-            {'id': 'r1', 'pk_m': 42010, 'category': 'danger', 'label': 'véhicule en panne', 'status': 'confirme', 'lon': 11.2, 'lat': 4.3},
+            {'id': 'r1', 'pk_m': 42005, 'category': 'danger', 'label': 'véhicule en panne', 'status': 'confirme', 'lon': 11.2, 'lat': 4.3},
           ],
       'GET /billing/providers': (_) => ['mtn_momo', 'orange_money'],
       'GET /me/entitlements': (_) => paid
@@ -398,7 +398,7 @@ void main() {
     var pk = 41215.0;
     double speedAt(double t) {
       double s(double a, double b) => Track._s(t, a, b);
-      return 62 - 6 * s(7, 11) - 9 * s(16, 21) - 9 * s(27, 32);
+      return 74 - 14 * s(7, 14) - 11 * s(20, 26);
     }
 
     void fix(double t) {
@@ -417,7 +417,7 @@ void main() {
       ));
     }
 
-    for (var t = 0; t < 36; t++) {
+    for (var t = 0; t < 33; t++) {
       fix(t.toDouble());
       await roll(1);
       pk += speedAt(t.toDouble()) / 3.6;
