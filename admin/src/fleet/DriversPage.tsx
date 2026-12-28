@@ -64,7 +64,7 @@ export default function DriversPage() {
       </form>
       {error && <p className="error">{error}</p>}
       <p className="muted small">
-        Le chauffeur s'inscrit dans l'application WakaJam, puis vérifie son numéro (Menu → Vérifier mon numéro : un bip
+        Le chauffeur s'inscrit dans l'application WakaJam, puis vérifie son numéro (Mon compte → Vérifier : un bip
         gratuit). Vous l'ajoutez ensuite ici. Un gestionnaire voit et gère la flotte comme vous.
       </p>
 

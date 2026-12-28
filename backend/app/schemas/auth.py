@@ -71,6 +71,14 @@ class GatewayCallIn(BaseModel):
     received_at: datetime | None = None
 
 
+class ProfileIn(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+
+
+class AccountDeleteIn(BaseModel):
+    password: str
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -193,6 +193,9 @@ class LocalStore {
     );
   }
 
+  Future<bool> hasPrefs() async =>
+      (await (await db).query('kv', where: 'key = ?', whereArgs: ['voice_prefs'])).isNotEmpty;
+
   Future<VoicePrefs> loadPrefs() async {
     final rows = await (await db).query('kv', where: 'key = ?', whereArgs: ['voice_prefs']);
     if (rows.isEmpty) return const VoicePrefs();
@@ -227,5 +230,29 @@ class LocalStore {
       {'key': 'drive_view', 'value': value},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  Future<bool> onboardingDone() async =>
+      (await (await db).query('kv', where: 'key = ?', whereArgs: ['onboarding_done'])).isNotEmpty;
+
+  Future<void> saveOnboardingDone() async {
+    await (await db).insert(
+      'kv',
+      {'key': 'onboarding_done', 'value': 'true'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> removePackage(int axisId) async {
+    await (await db).delete('packages', where: 'axis_id = ?', whereArgs: [axisId]);
+  }
+
+  /// Efface ce qui appartient au compte. Les axes et la préparation du téléphone restent.
+  Future<void> clearAccountData() async {
+    final d = await db;
+    await d.delete('pending_points');
+    await d.delete('trips');
+    await d.delete('pending_reports');
+    await d.delete('kv', where: 'key IN (?, ?)', whereArgs: ['telemetry_consent', 'voice_prefs']);
   }
 }

@@ -36,7 +36,7 @@ class Settings(BaseSettings):
 
     # Paiements mobile money
     # « simulation » valide les paiements sans argent réel : à désactiver en production.
-    payments_simulation: bool = True
+    payments_simulation: bool = False
     public_api_url: str = "http://localhost:8000"  # pour les URL de rappel des fournisseurs
     # MTN MoMo (API Collection) — https://momodeveloper.mtn.com
     momo_base_url: str = "https://sandbox.momodeveloper.mtn.com"

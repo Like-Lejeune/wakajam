@@ -1,20 +1,34 @@
 import 'package:flutter/material.dart';
 
 import '../app_services.dart';
+import '../domain/axis_ends.dart';
 import '../domain/models.dart';
 import '../domain/voice_prefs.dart';
 import '../services/trip_controller.dart';
 import '../domain/phrases.dart';
+import 'consent_dialog.dart';
 import 'road_view.dart';
+import 'summary_screen.dart';
 import 'theme.dart';
 
 /// Écran de conduite : gros chiffres, peu d'interactions.
 class DriveScreen extends StatefulWidget {
-  const DriveScreen({super.key, required this.services, required this.pkg, required this.prefs});
+  const DriveScreen({
+    super.key,
+    required this.services,
+    required this.pkg,
+    required this.prefs,
+    this.direction = TravelDirection.unknown,
+    this.autoStart = false,
+  });
 
   final AppServices services;
   final AxisPackage pkg;
   final VoicePrefs prefs;
+
+  /// Sens choisi à la préparation du trajet.
+  final TravelDirection direction;
+  final bool autoStart;
 
   @override
   State<DriveScreen> createState() => _DriveScreenState();
@@ -27,6 +41,7 @@ class _DriveScreenState extends State<DriveScreen> {
     voice: widget.services.voice,
     api: widget.services.api,
     recorder: widget.services.recorder,
+    plannedDirection: widget.direction,
   );
 
   /// Vue route (par défaut) ou vue simple ; le choix est gardé sur le téléphone.
@@ -41,6 +56,7 @@ class _DriveScreenState extends State<DriveScreen> {
     widget.services.store.loadDriveView().then((v) {
       if (mounted) setState(() => _roadView = v != 'simple');
     });
+    if (widget.autoStart) WidgetsBinding.instance.addPostFrameCallback((_) => _toggle());
   }
 
   void _switchView() {
@@ -82,46 +98,13 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
-  /// Au premier départ, on demande l'accord pour partager les trajets. La réponse est gardée.
-  Future<void> _ensureConsentAsked() async {
-    final s = widget.services;
-    var consent = await s.store.loadTelemetryConsent();
-    if (consent == null && mounted) {
-      consent = await showDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (context) => AlertDialog(
-              title: const Text('Aider à améliorer la carte ?'),
-              content: const Text(
-                'WakaJam peut enregistrer votre trajet, uniquement sur les axes de voyage et jamais en ville : '
-                'position, vitesse, freinages et secousses. Ces données servent, regroupées et rendues anonymes, '
-                'à repérer les dangers et à garder la carte à jour pour tous.\n\n'
-                'Le guidage et les alertes fonctionnent pareil si vous refusez. '
-                'Vous pouvez changer d\'avis dans les préférences.',
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Non merci')),
-                FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('J\'accepte')),
-              ],
-            ),
-          ) ??
-          false;
-      await s.store.saveTelemetryConsent(consent);
-      try {
-        await s.api.putConsents(telemetry: consent);
-      } catch (_) {
-        // Sans réseau : le choix est gardé sur le téléphone et envoyé à la prochaine connexion.
-      }
-    }
-    s.recorder.enabled = consent ?? false;
-  }
-
   Future<void> _toggle() async {
     try {
       if (_trip.running) {
-        await _trip.stop();
+        await _finish();
       } else {
-        await _ensureConsentAsked();
+        await ensureTripConsent(context, widget.services);
+        if (!mounted) return;
         await _trip.start();
       }
     } catch (e) {
@@ -129,11 +112,54 @@ class _DriveScreenState extends State<DriveScreen> {
     }
   }
 
-  String _dirLabel(TravelDirection d) => switch (d) {
-        TravelDirection.forward => 'Sens aller',
-        TravelDirection.backward => 'Sens retour',
-        TravelDirection.unknown => 'Sens en cours de détection',
-      };
+  /// Arrête le guidage et montre le résumé.
+  Future<void> _finish() async {
+    await _trip.stop();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => SummaryScreen(
+        axisName: widget.pkg.axisName,
+        stats: _trip.stats,
+        shared: widget.services.recorder.enabled,
+      ),
+    ));
+  }
+
+  /// Retour arrière pendant le guidage : on confirme, pour ne pas le couper par erreur en route.
+  Future<void> _confirmLeave() async {
+    final stop = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Arrêter le guidage ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Continuer la route')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Arrêter')),
+        ],
+      ),
+    );
+    if (stop == true && mounted) await _finish();
+  }
+
+  Widget _guard(Widget child) => ListenableBuilder(
+        listenable: _trip,
+        child: child,
+        builder: (context, child) => PopScope(
+          canPop: !_trip.running,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _confirmLeave();
+          },
+          child: child!,
+        ),
+      );
+
+  String _dirLabel(TravelDirection d) {
+    final ends = axisEnds(widget.pkg.axisName);
+    return switch (d) {
+      TravelDirection.forward => ends == null ? 'Sens aller' : 'Vers ${ends.to}',
+      TravelDirection.backward => ends == null ? 'Sens retour' : 'Vers ${ends.from}',
+      TravelDirection.unknown => 'Sens en cours de détection',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,12 +177,12 @@ class _DriveScreenState extends State<DriveScreen> {
         ),
       ],
     );
-    if (!_roadView) return Scaffold(appBar: appBar, body: body);
+    if (!_roadView) return _guard(Scaffold(appBar: appBar, body: body));
     // La vue route est toujours sombre, de jour comme de nuit : moins d'éblouissement au volant.
-    return Theme(
+    return _guard(Theme(
       data: buildWakaTheme(Brightness.dark),
       child: Scaffold(backgroundColor: const Color(0xFF0B0F0E), appBar: appBar, body: body),
-    );
+    ));
   }
 
   String _statusLine(TripController t) {

@@ -11,6 +11,7 @@ import '../domain/axis_locator.dart';
 import '../domain/models.dart';
 import '../domain/phrases.dart';
 import '../domain/road_scene.dart';
+import '../domain/trip_stats.dart';
 import '../domain/voice_prefs.dart';
 import 'telemetry_recorder.dart';
 import 'voice_service.dart';
@@ -50,7 +51,9 @@ class TripController extends ChangeNotifier {
     required this.voice,
     required this.api,
     required this.recorder,
+    TravelDirection plannedDirection = TravelDirection.unknown,
   })  : _locator = AxisLocator(pkg.vertices),
+        _planned = plannedDirection,
         _engine = AlertEngine(pkg, prefs);
 
   final AxisPackage pkg;
@@ -60,6 +63,12 @@ class TripController extends ChangeNotifier {
   final AxisLocator _locator;
   final AlertEngine _engine;
   final DirectionTracker _direction = DirectionTracker();
+
+  /// Sens choisi avant le départ, utilisé tant que le GPS ne l'a pas mesuré. La mesure l'emporte toujours.
+  TravelDirection _planned;
+
+  /// Résumé du trajet en cours (ou du dernier).
+  TripStats stats = TripStats();
   StreamSubscription<Position>? _sub;
   Timer? _liveTimer;
   bool _disposed = false;
@@ -121,6 +130,8 @@ class TripController extends ChangeNotifier {
 
     await voice.init();
     _direction.reset();
+    stats = TripStats();
+    direction = _planned;
     onAxis = false;
     running = true;
     await recorder.startTrip(pkg.axisId);
@@ -178,6 +189,7 @@ class TripController extends ChangeNotifier {
         voice.sayText(Phrases.axisLeft);
         _direction.reset();
         recorder.breakContinuity();
+        stats.breakContinuity();
       }
       onAxis = false;
       currentLimit = null;
@@ -202,16 +214,21 @@ class TripController extends ChangeNotifier {
       accuracyM: p.accuracy,
     ));
 
-    final previous = direction;
-    direction = _direction.update(pos, headingDeg: p.heading, speedMs: speedMs);
-    if (direction != previous) unawaited(recorder.updateDirection(direction));
+    final detected = _direction.update(pos, headingDeg: p.heading, speedMs: speedMs);
+    if (detected != TravelDirection.unknown) {
+      unawaited(recorder.updateDirection(detected)); // n'écrit que si le sens change
+      _planned = detected;
+    }
+    direction = _planned;
 
     for (final alert in _engine.update(pk: pos.pk, speedKmh: speedKmh, direction: direction)) {
       lastAlert = alert.text;
       lastAlertAt = DateTime.now();
       voice.say(alert);
+      stats.alertsSpoken++;
     }
     currentLimit = _engine.currentLimit(pos.pk, direction);
+    stats.addPoint(time: p.timestamp, pk: pos.pk, speedKmh: speedKmh, limit: currentLimit);
     scene = RoadScene.fromEngine(_engine, pos.pk, direction);
     bendDeg = _locator.bendAhead(pos.pk, direction);
     nextHazard = _engine.nextHazard(pos.pk, direction);
@@ -238,6 +255,7 @@ class TripController extends ChangeNotifier {
       lon: fix.longitude,
       lat: fix.latitude,
     );
+    stats.reportsSent++;
     voice.sayText('Merci, signalement enregistré.', safety: true);
     return true;
   }

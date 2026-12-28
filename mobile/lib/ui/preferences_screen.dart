@@ -15,7 +15,6 @@ class PreferencesScreen extends StatefulWidget {
 
 class _PreferencesScreenState extends State<PreferencesScreen> {
   VoicePrefs? _prefs;
-  bool _shareTrips = false;
   bool _saving = false;
 
   AppServices get s => widget.services;
@@ -34,28 +33,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     } catch (_) {
       // Hors connexion : on garde la copie locale.
     }
-    final consent = await s.store.loadTelemetryConsent();
-    if (mounted) {
-      setState(() {
-        _prefs = prefs;
-        _shareTrips = consent ?? false;
-      });
-    }
-  }
-
-  Future<void> _setShareTrips(bool value) async {
-    setState(() => _shareTrips = value);
-    await s.store.saveTelemetryConsent(value);
-    s.recorder.enabled = value;
-    try {
-      await s.api.putConsents(telemetry: value);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Choix enregistré sur le téléphone ; il sera envoyé au retour du réseau.'),
-        ));
-      }
-    }
+    if (mounted) setState(() => _prefs = prefs);
   }
 
   /// Catégories effectivement lues, pour l'affichage des interrupteurs.
@@ -108,13 +86,6 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           : ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                SwitchListTile(
-                  title: const Text('Partager mes trajets pour améliorer la carte'),
-                  subtitle: const Text('Uniquement sur les axes de voyage, regroupés et anonymes.'),
-                  value: _shareTrips,
-                  onChanged: _setShareTrips,
-                ),
-                const Divider(),
                 const ListTile(title: Text('Niveau de détail')),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),

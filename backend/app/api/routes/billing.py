@@ -23,7 +23,7 @@ from app.schemas.billing import (
 )
 from app.services import pricing
 from app.services import entitlements as ent
-from app.services.payments import PaymentProviderError, ProviderNotAvailable, get_provider
+from app.services.payments import PaymentProviderError, ProviderNotAvailable, available_providers, get_provider
 
 router = APIRouter(tags=["billing"])
 
@@ -46,6 +46,12 @@ def quote(code: str, quantity: int = Query(default=1, ge=1, le=10000), db: Sessi
     qty = quantity if plan.per_unit else 1
     return QuoteOut(plan_code=plan.code, quantity=qty, unit_price_xaf=plan.price_xaf,
                     discount_percent=pricing.discount_percent(plan, qty), amount_xaf=pricing.amount_xaf(plan, qty))
+
+
+@router.get("/billing/providers", response_model=list[str])
+def providers():
+    """Moyens de paiement ouverts. Liste vide : l'application n'affiche pas l'achat."""
+    return available_providers()
 
 
 @router.get("/me/entitlements", response_model=EntitlementsOut)

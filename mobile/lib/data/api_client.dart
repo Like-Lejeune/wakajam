@@ -43,17 +43,77 @@ class BipCheck {
 }
 
 class Account {
-  Account({required this.phone, required this.fullName, required this.phoneVerified});
+  Account({required this.id, required this.phone, required this.fullName, required this.phoneVerified});
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
+        id: j['id'] as String,
         phone: j['phone'] as String,
         fullName: j['full_name'] as String?,
         phoneVerified: j['phone_verified_at'] != null,
       );
 
+  final String id;
   final String phone;
   final String? fullName;
   final bool phoneVerified;
+}
+
+class FleetMembership {
+  FleetMembership({required this.id, required this.name, required this.role});
+
+  final String id;
+  final String name;
+  final String role;
+
+  bool get isOwner => role == 'proprietaire';
+  String get roleLabel => switch (role) {
+        'proprietaire' => 'Propriétaire',
+        'gestionnaire' => 'Gestionnaire',
+        _ => 'Chauffeur',
+      };
+}
+
+class ActivePlan {
+  ActivePlan({required this.code, required this.name, required this.endsAt, this.fleetName});
+
+  final String code;
+  final String name;
+  final DateTime endsAt;
+
+  /// Rempli quand l'offre vient de la flotte de l'employeur.
+  final String? fleetName;
+}
+
+class DriverPlan {
+  DriverPlan({required this.code, required this.name, required this.priceXaf, required this.periodDays});
+
+  final String code;
+  final String name;
+  final int priceXaf;
+  final int periodDays;
+}
+
+class PaymentInfo {
+  PaymentInfo({required this.id, required this.status, this.instructions, this.failureReason, this.endsAt});
+
+  factory PaymentInfo.fromJson(Map<String, dynamic> j) => PaymentInfo(
+        id: j['id'] as String,
+        status: j['status'] as String,
+        instructions: j['instructions'] as String?,
+        failureReason: j['failure_reason'] as String?,
+        endsAt: j['subscription_ends_at'] == null ? null : DateTime.parse(j['subscription_ends_at'] as String).toLocal(),
+      );
+
+  final String id;
+
+  /// `en_attente`, `reussi` ou `echoue`.
+  final String status;
+  final String? instructions;
+  final String? failureReason;
+  final DateTime? endsAt;
+
+  bool get pending => status == 'en_attente';
+  bool get succeeded => status == 'reussi';
 }
 
 class ApiClient {
@@ -234,5 +294,96 @@ class ApiClient {
     final r = await _http.get(_u('/me/entitlements'), headers: await _headers()).timeout(_timeout);
     await _check(r);
     return ((_decode(r) as Map)['features'] as List).map((e) => e as String).toSet();
+  }
+
+  Future<Account> updateName(String fullName) async {
+    final r = await _http
+        .patch(_u('/me'), headers: await _headers(json: true), body: jsonEncode({'full_name': fullName}))
+        .timeout(_timeout);
+    await _check(r);
+    return Account.fromJson((_decode(r) as Map).cast<String, dynamic>());
+  }
+
+  /// Suppression définitive du compte, confirmée par le mot de passe.
+  Future<void> deleteAccount(String password) async {
+    final r = await _http
+        .post(_u('/me/delete'), headers: await _headers(json: true), body: jsonEncode({'password': password}))
+        .timeout(_timeout);
+    await _check(r);
+  }
+
+  Future<({bool telemetry, bool scoreSharing})> consents() async {
+    final r = await _http.get(_u('/me/consents'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    final j = _decode(r) as Map;
+    return (telemetry: j['telemetry'] as bool, scoreSharing: j['score_sharing'] as bool);
+  }
+
+  /// Flottes dont le compte est membre.
+  Future<List<FleetMembership>> myFleets() async {
+    final r = await _http.get(_u('/organizations/mine'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    return [
+      for (final e in _decode(r) as List)
+        if ((e as Map)['type'] == 'flotte')
+          FleetMembership(id: e['id'] as String, name: e['name'] as String, role: e['role'] as String),
+    ];
+  }
+
+  Future<void> leaveFleet(String fleetId, String userId) async {
+    final r = await _http
+        .delete(_u('/organizations/$fleetId/members/$userId'), headers: await _headers())
+        .timeout(_timeout);
+    await _check(r);
+  }
+
+  /// Offres en cours : la sienne ou celle de sa flotte.
+  Future<List<ActivePlan>> activePlans() async {
+    final r = await _http.get(_u('/me/entitlements'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    return [
+      for (final e in (_decode(r) as Map)['sources'] as List)
+        ActivePlan(
+          code: (e as Map)['plan'] as String,
+          name: e['name'] as String,
+          endsAt: DateTime.parse(e['ends_at'] as String).toLocal(),
+          fleetName: (e['organization'] as Map?)?['name'] as String?,
+        ),
+    ];
+  }
+
+  /// Offres pour les conducteurs, de la moins chère à la plus chère.
+  Future<List<DriverPlan>> driverPlans() async {
+    final r = await _http.get(_u('/plans', {'audience': 'particulier'})).timeout(_timeout);
+    await _check(r);
+    return [
+      for (final e in _decode(r) as List)
+        DriverPlan(
+          code: (e as Map)['code'] as String,
+          name: e['name'] as String,
+          priceXaf: (e['price_xaf'] as num).toInt(),
+          periodDays: (e['period_days'] as num).toInt(),
+        ),
+    ];
+  }
+
+  /// Moyens de paiement ouverts sur le serveur ; vide tant que les comptes marchands ne sont pas prêts.
+  Future<List<String>> paymentProviders() async {
+    final r = await _http.get(_u('/billing/providers')).timeout(_timeout);
+    await _check(r);
+    return (_decode(r) as List).cast<String>();
+  }
+
+  Future<PaymentInfo> checkout({required String planCode, required String provider, required String phone}) async =>
+      PaymentInfo.fromJson(await _postJson('/billing/checkout', {
+        'plan_code': planCode,
+        'provider': provider,
+        'phone': phone,
+      }));
+
+  Future<PaymentInfo> payment(String id) async {
+    final r = await _http.get(_u('/billing/payments/$id'), headers: await _headers()).timeout(_timeout);
+    await _check(r);
+    return PaymentInfo.fromJson((_decode(r) as Map).cast<String, dynamic>());
   }
 }

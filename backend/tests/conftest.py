@@ -13,6 +13,7 @@ if not TEST_URL:
     pytest.skip("TEST_DATABASE_URL non défini", allow_module_level=True)
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-0123456789")
+os.environ["PAYMENTS_SIMULATION"] = "true"
 os.environ["BIP_SIMULATION"] = "true"  # confirmer un bip sans appel
 os.environ["BIP_GATEWAY_TOKEN"] = "jeton-passerelle-test"
 import tempfile  # noqa: E402

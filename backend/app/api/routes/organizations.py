@@ -58,7 +58,7 @@ def _verified_user_by_phone(db: Session, phone: str) -> User:
     if u.phone_verified_at is None:
         raise HTTPException(status.HTTP_409_CONFLICT,
                             f"{u.full_name or u.phone} doit d'abord vérifier son numéro dans l'application WakaJam "
-                            "(Menu → Vérifier mon numéro : un bip gratuit)")
+                            "(Mon compte → Vérifier : un bip gratuit)")
     return u
 
 
@@ -127,7 +127,8 @@ def add_member(org_id: uuid.UUID, body: MemberIn, db: Session = Depends(get_db),
 @router.delete("/{org_id}/members/{user_id}", status_code=204)
 def remove_member(org_id: uuid.UUID, user_id: uuid.UUID, db: Session = Depends(get_db),
                   user: User = Depends(get_current_user)):
-    _require_manager(db, user, org_id)
+    if user_id != user.id:  # chacun peut quitter une flotte de lui-même
+        _require_manager(db, user, org_id)
     m = db.scalar(select(OrganizationMember).where(
         OrganizationMember.organization_id == org_id, OrganizationMember.user_id == user_id))
     if m is None:
@@ -137,6 +138,8 @@ def remove_member(org_id: uuid.UUID, user_id: uuid.UUID, db: Session = Depends(g
             OrganizationMember.organization_id == org_id, OrganizationMember.role == MemberRole.proprietaire))
         if owners <= 1:
             raise HTTPException(status.HTTP_409_CONFLICT, "L'organisation doit garder au moins un propriétaire")
+    for v in db.scalars(select(Vehicle).where(Vehicle.organization_id == org_id, Vehicle.driver_id == user_id)):
+        v.driver_id = None
     db.delete(m)
     db.commit()
 
