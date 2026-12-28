@@ -1,0 +1,38 @@
+name: Film de démonstration
+on:
+  push:
+    branches: [video-demo]
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, cache: true}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Horloge pilotable
+        run: |
+          for f in lib/ui/road_view.dart lib/ui/drive_screen.dart lib/services/trip_controller.dart lib/ui/offers_screen.dart; do
+            sed -i "s/DateTime\.now()/clock.now()/g; 0,/^import 'package:flutter/s//import 'package:clock\/clock.dart';\nimport 'package:flutter/" $f
+          done
+          flutter pub get
+      - run: flutter test test/film/film_test.dart --timeout none
+      - name: Voix du guide
+        run: |
+          pip install -q piper-tts
+          B=https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx
+          curl -sSfL -o /tmp/v.onnx $B && curl -sSfL -o /tmp/v.onnx.json $B.json
+          python3 - <<'PY'
+          import json,subprocess
+          t=json.load(open('/tmp/film.json'))
+          for i,v in enumerate(t['voix']):
+              subprocess.run(['python3','-m','piper','-m','/tmp/v.onnx','-f',f'/tmp/voix{i:02d}.wav'],input=v['texte'].encode(),check=True)
+          PY
+      - name: Sortie
+        run: |
+          cd /tmp && ls -la film.mp4 film.json voix*.wav
+          tar czf sortie.tgz film.mp4 film.json voix*.wav
+          echo "SORTIE-DEBUT"; base64 -w 8000 sortie.tgz; echo "SORTIE-FIN"
