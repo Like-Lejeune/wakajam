@@ -75,7 +75,8 @@ class _AccountScreenState extends State<AccountScreen> {
 
   /// Le score se calcule à partir des trajets : l'un ne va pas sans l'autre.
   Future<void> _setConsents({required bool trips, required bool score}) async {
-    final before = (_trips, _score);
+    final tripsBefore = _trips;
+    final scoreBefore = _score;
     setState(() {
       _trips = trips;
       _score = score;
@@ -93,7 +94,10 @@ class _AccountScreenState extends State<AccountScreen> {
         _toast('Plus rien ne sera enregistré. Le compte sera mis à jour au retour du réseau.');
         return;
       }
-      setState(() => (_trips, _score) = before);
+      setState(() {
+        _trips = tripsBefore;
+        _score = scoreBefore;
+      });
       _toast(errorText(e));
     }
   }
