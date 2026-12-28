@@ -14,8 +14,8 @@ class SummaryScreen extends StatelessWidget {
   final bool shared;
 
   static String duration(double seconds) {
+    if (seconds < 59.5) return '${seconds.round()} s';
     final m = (seconds / 60).round();
-    if (m < 1) return '${seconds.round()} s';
     return m < 60 ? '$m min' : '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}';
   }
 

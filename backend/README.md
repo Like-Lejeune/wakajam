@@ -21,6 +21,9 @@ uvicorn app.main:app --reload              # documentation : http://localhost:80
 | Méthode | Chemin | Rôles | Rôle de l'endpoint |
 | --- | --- | --- | --- |
 | POST | `/auth/register` | public | Inscription libre (toujours en conducteur) : nom, numéro, mot de passe, conditions acceptées ; renvoie un jeton |
+| PATCH | `/me` | connecté | Changer son nom |
+| POST | `/me/delete` | conducteur | Supprimer son compte (mot de passe demandé). Trajets effacés ; signalements et paiements gardés sans identité ; la flotte passe à un gestionnaire, sinon elle est fermée |
+| GET | `/billing/providers` | public | Moyens de paiement ouverts sur ce serveur |
 | POST | `/me/phone/verify` | connecté | Vérifier son numéro : renvoie le numéro WakaJam à biper et un secret de suivi |
 | POST | `/auth/password/bip` | public | Mot de passe oublié, étape 1 : même réponse que le numéro ait un compte ou non |
 | GET | `/auth/bip/{id}?secret=` | public | État de la vérification : en attente, confirmée, expirée, utilisée |
@@ -121,7 +124,7 @@ Une vérification expire après 10 minutes. Un numéro peut en lancer 10 par heu
 
 - **Droits** (`app/services/entitlements.py`) : gratuit pour tous (alertes de sécurité, signalements, un axe hors ligne) ; le premium et les offres d'organisation ajoutent des droits. Les alertes de sécurité ne sont jamais payantes. Les chauffeurs d'une flotte abonnée reçoivent le premium, pas le tableau de bord.
 - **Offres** (`scripts/seed_plans.py`) : pass voyage, premium semaine et mois, flotte Essentiel et Pro par véhicule (au mois ou à l'année, 12 mois pour le prix de 10), lieu partenaire ; API données, rapports institutions et partenariat assureur sur devis. Les prix sont des hypothèses à valider.
-- **Paiement** (`app/services/payments.py`) : une interface et un fournisseur par opérateur. MTN MoMo est branché (API Collection) ; Orange Money attend le compte marchand. Le mode simulation doit être coupé en production (`PAYMENTS_SIMULATION=false`).
+- **Paiement** (`app/services/payments.py`) : une interface et un fournisseur par opérateur. MTN MoMo est branché (API Collection) ; Orange Money attend le compte marchand. Le mode simulation est coupé par défaut ; `PAYMENTS_SIMULATION=true` seulement en développement.
 - **Score de conduite** (`app/services/driving_score.py`) : chaque trajet part de 100 ; on retire 0,8 point par % du temps au-dessus de la limite (tolérance 10 %, 5 km/h au moins), 2 points par excès d'au moins 5 s et 3 points par freinage brusque (≤ -3,5 m/s²), ces deux derniers pour 100 km (base minimale 30 km). Limite retenue : zone, sinon dernier panneau, sinon limite du tronçon ; annotations validées seulement. Score du mois = moyenne pondérée par la distance. À ajuster avec le pilote.
 - **Offre pilote** : `python -m scripts.grant_pilot --org <id> --vehicules 5 --jours 60 --offre flotte_essentiel_mois` ouvre un abonnement offert, sans paiement.
 - **Consentements** : la trace d'un trajet est refusée (code 451) sans l'accord du conducteur ; le partage du score avec un assureur ou un employeur a son propre consentement.

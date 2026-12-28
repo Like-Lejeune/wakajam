@@ -1,4 +1,4 @@
-# WakaJam — application mobile (v0.2, Flutter, Android)
+# WakaJam — application mobile (V1, Flutter, Android)
 
 Guidage vocal hors ligne sur un axe : position sur l'axe (point kilométrique), sens de circulation,
 annonces adaptées à la vitesse, contrôle de la limite, préférences de lecture.
@@ -44,23 +44,11 @@ Logo et icône dans `assets/brand/`, produits par `brand/scripts/make_logos.py`.
 
 ## Permissions Android
 
-Dans `android/app/src/main/AndroidManifest.xml`, au-dessus de `<application>` :
+Après `flutter create`, lancer `python3 tool/prepare_android.py` : nom de l'application, permissions (position, service de premier plan, réseau) et ouverture du composeur et de la messagerie. Ajouter `--http` pour un serveur sans HTTPS, pendant les essais seulement.
 
-```xml
-<uses-permission android:name="android.permission.INTERNET" />
-<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-<uses-permission android:name="android.permission.WAKE_LOCK" />
+## APK d'essai
 
-<queries>
-    <intent>
-        <action android:name="android.intent.action.TTS_SERVICE" />
-    </intent>
-</queries>
-```
+L'action GitHub « APK conducteur (essais) » compile un APK à chaque changement (fichier `wakajam-apk`). Pour qu'il parle au vrai serveur, créer la variable de dépôt `API_URL` (Settings → Secrets and variables → Actions → Variables). Sans elle, l'APK vise l'émulateur. Chaque APK d'essai a une signature différente : désinstaller l'ancien avant d'installer le nouveau. La version publiée aura sa propre clé.
 
 Pendant le développement, avec une API en `http://` (sans HTTPS), ajouter sur `<application>` :
 `android:usesCleartextTraffic="true"`. À retirer pour la version publiée.
@@ -75,7 +63,7 @@ flutter run --dart-define=API_URL=http://192.168.1.20:8000   # IP du PC qui fait
 
 Sur le téléphone : vérifier qu'une voix française est installée (Réglages → Synthèse vocale), et
 désactiver l'optimisation de batterie pour l'application sur les Tecno, Infinix et Itel, sinon le
-système peut couper le guidage écran éteint.
+système peut couper le guidage écran éteint. L'écran de premier lancement guide ces réglages.
 
 ## Organisation
 
@@ -88,7 +76,8 @@ système peut couper le guidage écran éteint.
 | `lib/services/trip_controller.dart` | GPS en service de premier plan + localisation + alertes + voix |
 | `lib/services/voice_service.dart` | File de lecture vocale, priorité aux alertes de sécurité, silence 10 min |
 | `lib/data/` | API, jeton chiffré, paquets hors ligne et préférences dans SQLite |
-| `lib/ui/` | Connexion, liste des axes, écran de conduite, préférences |
+| `lib/domain/trip_stats.dart` | Résumé du trajet, calculé sur le téléphone |
+| `lib/ui/` | Écrans (voir ci-dessous) |
 
 ## Remontée des données (v0.2)
 
@@ -107,22 +96,34 @@ système peut couper le guidage écran éteint.
 - Un vote « toujours là ? » fait sans réseau est abandonné (pas de file pour les votes).
 - Le GPS en arrière-plan passe par le service de premier plan de `geolocator`. Si un modèle de téléphone coupe quand même le guidage, on passera au module natif Kotlin prévu.
 
+## Écrans
+
+| Écran | Fichier | Rôle |
+| --- | --- | --- |
+| Premier lancement | `onboarding_screen.dart` | Présentation, position, batterie, essai de la voix |
+| Accueil | `home_screen.dart` | Axes, téléchargement, mise à jour |
+| Préparer le trajet | `prepare_screen.dart` | Sens, GPS, dangers et signalements, « Démarrer » |
+| Conduite | `drive_screen.dart` | Vue route ou vue simple |
+| Fin de trajet | `summary_screen.dart` | Distance, durée, vitesses, excès, signalements |
+| Mon compte | `account_screen.dart` | Nom, numéro, flotte, partage des trajets et du score, réglages, déconnexion |
+| Supprimer mon compte | `delete_account_screen.dart` | Suppression définitive, confirmée par le mot de passe |
+| Mon offre | `offers_screen.dart` | Offre en cours ; achat MoMo / Orange Money si autorisé |
+
+- **Sens** : le sens choisi avant le départ sert jusqu'à ce que le GPS mesure le vrai sens, qui l'emporte toujours.
+- **Score** : il se calcule à partir des trajets. Partager son score active donc le partage des trajets, et couper les trajets coupe le score.
+- **Déconnexion** : l'accord de partage, les réglages et les envois en attente sont effacés, pour que la personne suivante parte de zéro. Les axes téléchargés restent.
+
+## Achat dans l'application
+
+Coupé par défaut (`PAIEMENT_APP=false`). Google Play impose sa facturation pour vendre un service numérique dans une application, et le Cameroun ne fait pas partie des pays où un autre paiement est accepté. La version du Play Store ne montre donc ni prix ni lien d'achat. Pour un APK distribué autrement : `--dart-define=PAIEMENT_APP=true`. Il faut aussi qu'un moyen de paiement soit ouvert sur le serveur (`GET /billing/providers`).
+
+La limite d'un seul axe hors ligne en gratuit ne s'applique que lorsque l'achat est possible.
+
 ## Connexion et inscription
 
 - **Créer un compte** : nom et prénom, numéro, mot de passe et acceptation des conditions (résumé consultable). Aucun code à attendre.
 - **Se connecter** avec son numéro, quelle que soit son écriture (`+237 699…`, `699 00 11 22`…).
 - **Mot de passe oublié** : l'application affiche le numéro WakaJam à biper (bouton « Biper maintenant »). L'appel est coupé tout de suite, donc gratuit. Dès que le bip est reçu, on choisit le nouveau mot de passe.
-- **Menu → Vérifier mon numéro** : même bip. C'est nécessaire pour être ajouté à la flotte de son employeur. Un paiement mobile money depuis son numéro vérifie aussi le compte.
-
-Le bouton « Biper maintenant » ouvre le composeur (paquet `url_launcher`). Dans `android/app/src/main/AndroidManifest.xml`, ajouter dans `<manifest>` :
-
-```xml
-<queries>
-  <intent>
-    <action android:name="android.intent.action.DIAL" />
-    <data android:scheme="tel" />
-  </intent>
-</queries>
-```
+- **Mon compte → Vérifier** : même bip. C'est nécessaire pour être ajouté à la flotte de son employeur. Un paiement mobile money depuis son numéro vérifie aussi le compte.
 
 Sur un serveur de démonstration (`BIP_SIMULATION=true`), un bouton permet de simuler le bip.
