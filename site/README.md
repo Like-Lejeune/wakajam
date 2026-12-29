@@ -35,6 +35,11 @@ Site statique bilingue (français `/`, anglais `/en/`). Aucun serveur d'applicat
 
 Ne modifiez pas `public/` à la main : il est écrasé à chaque construction.
 
+## Partage sur les réseaux sociaux
+
+- Chaque page a son titre, son texte et son image (`assets/og-fr.png`, `assets/og-en.png`, 1200 × 630, moins de 300 Ko). L'adresse de l'image change toute seule quand l'image change, pour éviter qu'une ancienne reste affichée.
+- Après une mise en ligne, pour forcer Facebook à relire la page : https://developers.facebook.com/tools/debug/ puis « Scrape Again ».
+
 ## À confirmer avant la mise en ligne
 
 - **`play_url`** : le lien Google Play suppose l'identifiant d'application `cm.wakajam.wakajam`. Mettez le vrai lien dès que la fiche existe, puis relancez `build.py` : les boutons **et le QR code** sont mis à jour.

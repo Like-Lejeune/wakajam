@@ -79,7 +79,24 @@
     });
   }
 
+  /* ---------- Copier le lien ---------- */
+  function initCopy() {
+    var b = $('wj-copy');
+    if (!b) return;
+    var label = b.textContent, t = null;
+    function done() {
+      b.textContent = b.getAttribute('data-done');
+      clearTimeout(t); t = setTimeout(function () { b.textContent = label; }, 2500);
+    }
+    function fallback() { window.prompt(label, b.getAttribute('data-url')); }
+    b.addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(b.getAttribute('data-url')).then(done, fallback);
+      } else fallback();
+    });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { initPhone(); initIphoneForm(); });
-  } else { initPhone(); initIphoneForm(); }
+    document.addEventListener('DOMContentLoaded', function () { initPhone(); initIphoneForm(); initCopy(); });
+  } else { initPhone(); initIphoneForm(); initCopy(); }
 })();
