@@ -15,20 +15,10 @@ a{color:#0E5A3A}a:hover{color:#0A4129}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 @keyframes wjdash{to{stroke-dashoffset:-36}}
-@keyframes wjpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
-@keyframes wjring{from{r:9px;opacity:.7}to{r:22px;opacity:0}}
-@keyframes wjin{from{opacity:0;transform:translateY(-10px)}}
 .wj-dash{animation:wjdash .7s linear infinite}
 @keyframes wjdash2{to{stroke-dashoffset:-104}}
 .wj-dash-slow{animation:wjdash2 2.4s linear infinite}
-.wj-over{animation:wjpulse .8s ease-in-out infinite}
-.wj-ring{animation:wjring 1.4s ease-out infinite}
-.wj-in{animation:wjin .45s ease-out}
-@keyframes wjscene{from{opacity:0;transform:translateY(16px) scale(.96);filter:blur(6px)}}
-.wj-sa{animation:wjscene .6s cubic-bezier(.2,.8,.2,1)}
-.wj-sb{animation:wjscene2 .6s cubic-bezier(.2,.8,.2,1)}
-@keyframes wjscene2{from{opacity:0;transform:translateY(16px) scale(.96);filter:blur(6px)}}
-@media (prefers-reduced-motion: reduce){.wj-dash,.wj-dash-slow,.wj-over,.wj-ring,.wj-in,.wj-sa,.wj-sb{animation:none}}
+@media (prefers-reduced-motion: reduce){.wj-dash,.wj-dash-slow{animation:none}}
 .cmp{border-collapse:separate;border-spacing:0;overflow:clip}
 .cmp tbody tr:last-child th,.cmp tbody tr:last-child td{border-bottom:0}
 details[open] .chev{transform:rotate(45deg)}

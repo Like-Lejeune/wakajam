@@ -9,7 +9,7 @@ Site statique bilingue (français `/`, anglais `/en/`). Aucun serveur d'applicat
 | `config.json` | Domaine du site, lien Google Play, e-mail et WhatsApp de contact |
 | `src/page.html` | Gabarit commun : `<head>`, métadonnées, partage, favicon |
 | `src/fr.body.html`, `src/en.body.html` | Contenu des pages française et anglaise |
-| `src/fr.data.js`, `src/en.data.js` | Textes et chiffres des quatre exemples animés du téléphone |
+| `assets/application.mp4`, `assets/application.jpg` | Film de la vraie application, montré dans le téléphone, et son image d'attente. À refaire quand l'interface change ; les boutons sous le téléphone renvoient aux moments du film (`data-t`, en secondes) |
 | `assets/` | Styles, script, logos, polices (Sora et Inter, licence OFL), images de partage, QR code |
 | `build.py` | Construit le site dans `public/` |
 | `public/` | **Le site prêt à mettre en ligne** (généré, mais versionné pour pouvoir le déposer tel quel) |

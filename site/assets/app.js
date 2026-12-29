@@ -1,95 +1,67 @@
-/* WakaJam — site vitrine : téléphone animé et formulaire iPhone.
-   Les données des exemples (window.WJ) viennent de fr.data.js ou en.data.js. */
+/* WakaJam — site vitrine : film de l'application et formulaire iPhone. */
 (function () {
   'use strict';
-  var WJ = window.WJ;
   var $ = function (id) { return document.getElementById(id); };
 
-  /* ---------- Téléphone animé ---------- */
+  /* ---------- Téléphone : film de la vraie application ---------- */
   function initPhone() {
-    if (!WJ || !$('wj-scene')) return;
-    var SC = WJ.SC, FRAMES = 11, STEP = 950;
-    var state = { s: 0, i: 0 };
-    var timer = null;
-    var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var v = $('wj-film'), btn = $('wj-pause');
+    if (!v) return;
     var tabs = Array.prototype.slice.call(document.querySelectorAll('.wj-tab'));
-    var lastScene = -1;
-
-    function bez(p, t) {
-      var u = 1 - t;
-      function c(k) { return u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]; }
-      return [c(0), c(1)];
-    }
-    function fmt(n) { return n.toFixed(2).replace('.', WJ.DEC); }
-
-    function draw() {
-      var sc = SC[state.s], i = state.i;
-      var speed = sc.speeds[i], over = speed > sc.limit, before = i < 7;
-
-      if (state.s !== lastScene) {
-        var scene = $('wj-scene');
-        scene.className = state.s % 2 ? 'wj-sa' : 'wj-sb';
-        $('wj-road').setAttribute('d', sc.road);
-        $('wj-roaddash').setAttribute('d', sc.road);
-        $('wj-icon').setAttribute('d', sc.icon);
-        $('wj-alert-text').textContent = sc.text;
-        $('wj-clear-text').textContent = sc.clear;
-        var al = $('wj-alert');
-        al.style.background = sc.bg; al.style.color = sc.fg;
-        $('wj-haz').setAttribute('fill', sc.haz);
-        $('wj-limit').textContent = sc.limit;
-        var dx = bez(sc.pts, 0.1)[0].toFixed(1);
-        $('wj-ring').setAttribute('cx', dx); $('wj-dot').setAttribute('cx', dx);
-        tabs.forEach(function (b, k) {
-          var on = k === state.s;
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-          b.style.background = on ? '#F2B705' : 'transparent';
-          b.style.color = on ? '#1D2321' : '#F6F4EE';
-          b.style.borderColor = on ? '#F2B705' : '#5B625F';
-        });
-        lastScene = state.s;
-      }
-
-      $('wj-alert').hidden = !before;
-      $('wj-clear').hidden = before;
-      var sp = $('wj-speed');
-      sp.textContent = speed;
-      sp.style.color = over ? '#F2B705' : '#F6F4EE';
-      $('wj-limit').className = over ? 'wj-over' : '';
-      $('wj-roaddash').setAttribute('class', speed > 0 ? 'wj-dash' : '');
-      var h = bez(sc.pts, 0.95 - i * 0.135), hz = $('wj-haz');
-      hz.style.display = before ? '' : 'none';
-      hz.setAttribute('cx', h[0].toFixed(1)); hz.setAttribute('cy', h[1].toFixed(1));
-      var dist = before ? sc.d0 * (6 - i) / 6 : sc.next;
-      $('wj-pk').textContent = WJ.PKL + ' ' + (42.6 + state.s * 3.2 + i * 0.05).toFixed(1).replace('.', WJ.DEC);
-      $('wj-dist').textContent = WJ.DLABEL + fmt(dist) + ' km';
-    }
+    var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var visible = true, stopped = false; // stopped : pause demandée par le visiteur
 
     function reduced() { return !!(mq && mq.matches); }
-    function stop() { if (timer) { clearInterval(timer); timer = null; } }
-    function start() {
-      stop();
-      if (reduced() || document.hidden) return;
-      timer = setInterval(function () {
-        state.i += 1;
-        if (state.i >= FRAMES) { state.i = 0; state.s = (state.s + 1) % SC.length; }
-        draw();
-      }, STEP);
+    function play() { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    function sync() { if (reduced() || stopped || !visible || document.hidden) v.pause(); else play(); }
+    function show(k) {
+      tabs.forEach(function (b, i) {
+        var on = i === k;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.style.background = on ? '#F2B705' : 'transparent';
+        b.style.color = on ? '#1D2321' : '#F6F4EE';
+        b.style.borderColor = on ? '#F2B705' : '#5B625F';
+      });
     }
-
-    tabs.forEach(function (b) {
+    var at = function (b) { return parseFloat(b.getAttribute('data-t')) || 0; };
+    v.addEventListener('timeupdate', function () {
+      var k = 0;
+      tabs.forEach(function (b, i) { if (v.currentTime + 0.25 >= at(b)) k = i; });
+      show(k);
+    });
+    tabs.forEach(function (b, i) {
       b.addEventListener('click', function () {
-        state.s = parseInt(b.getAttribute('data-k'), 10) || 0;
-        state.i = 0;
-        draw(); start();
+        v.currentTime = at(b); show(i);
+        if (!reduced()) { stopped = false; sync(); }
       });
     });
-    if (mq) {
-      var onChange = function () { if (reduced()) { state.i = 0; draw(); } start(); };
-      if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
+    function label() {
+      btn.setAttribute('aria-label', btn.getAttribute(v.paused ? 'data-play' : 'data-pause'));
+      btn.querySelector('path').setAttribute('d', v.paused ? 'M8 5l11 7-11 7z' : 'M8 5v14 M16 5v14');
     }
-    document.addEventListener('visibilitychange', start);
-    draw(); start();
+    v.addEventListener('play', label); v.addEventListener('pause', label);
+    btn.addEventListener('click', function () {
+      if (v.paused) { stopped = false; play(); } else { stopped = true; v.pause(); }
+    });
+    // Hébergeur sans lecture partielle : on charge le film entier pour pouvoir avancer
+    var whole = false;
+    function ensureSeekable() {
+      var r = v.seekable;
+      if (whole || !v.duration || (r.length && r.end(r.length - 1) > 1)) return;
+      whole = true;
+      fetch(v.currentSrc).then(function (x) { return x.blob(); }).then(function (b) {
+        v.src = URL.createObjectURL(b); sync();
+      }).catch(function () {});
+    }
+    v.addEventListener('loadedmetadata', ensureSeekable);
+    ensureSeekable();
+    if (mq && mq.addEventListener) mq.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    // Hors de l'écran, le film s'arrête : batterie et données du visiteur
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (e) { visible = e[e.length - 1].isIntersecting; sync(); }).observe(v);
+    }
+    sync();
   }
 
   /* ---------- Formulaire « Sur iPhone ? » : ouvre WhatsApp ---------- */

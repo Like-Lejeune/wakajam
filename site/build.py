@@ -59,8 +59,6 @@ def main() -> None:
     if PUBLIC.exists():
         shutil.rmtree(PUBLIC)
     shutil.copytree(ASSETS, PUBLIC / "assets")
-    for lang in PAGES:
-        shutil.copy(SRC / f"{lang}.data.js", PUBLIC / "assets" / f"{lang}.data.js")
 
     gabarit = (SRC / "page.html").read_text(encoding="utf-8")
     for lang, p in PAGES.items():
