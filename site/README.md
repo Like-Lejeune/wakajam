@@ -44,7 +44,6 @@ Ne modifiez pas `public/` à la main : il est écrasé à chaque construction.
 
 - **`play_url`** : le lien Google Play suppose l'identifiant d'application `cm.wakajam.wakajam`. Mettez le vrai lien dès que la fiche existe, puis relancez `build.py` : les boutons **et le QR code** sont mis à jour.
 - **`site_url`** : `https://wakajam.psikalab.space` est une hypothèse. Il sert aux liens canoniques, au plan du site et aux images de partage.
-- **Photo de l'équipe** : la carte « Yves Fouda Ondoa » affiche les initiales « YF ». Pour une photo, déposez `assets/equipe/yves.jpg` et, dans `src/fr.body.html` et `src/en.body.html`, remplacez le `<span>YF</span>` de la `div class="wj-photo"` par `<img src="{{ASSETS}}equipe/yves.jpg" alt="Yves Fouda Ondoa" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`.
 - **Formulaire « Sur iPhone ? »** : il ouvre WhatsApp avec un message prérempli vers le numéro de `config.json`. Rien n'est enregistré par le site.
 - **Mentions légales** : à ajouter avant l'ouverture au public.
 
