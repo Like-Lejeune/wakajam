@@ -25,6 +25,20 @@ Se connecter avec le compte créé par `python -m scripts.create_admin`.
 | Validation | admin, superviseur | Annotations soumises ou à vérifier, par axe |
 | Comptes | admin | Liste et création des comptes |
 
+### Espace flotte (agences, transporteurs)
+
+Un gérant crée son compte depuis l'écran de connexion (« Créer un compte »), puis sa flotte. Les comptes conducteurs arrivent directement dans cet espace ; l'équipe y accède par le lien « Flottes ».
+
+| Écran | Contenu |
+| --- | --- |
+| Ma flotte | Création de la flotte, abonnement en cours, véhicules actifs et payés, chauffeurs |
+| Véhicules | Ajout (immatriculation, nom, chauffeur par téléphone), changement de chauffeur, mise à l'arrêt, retrait |
+| Chauffeurs | Ajout de chauffeurs et de gestionnaires par leur numéro WakaJam, retrait |
+| Rapport | Mois au choix : score de la flotte, tableau par chauffeur (masqué sans son accord), tronçons où la flotte dépasse le plus ; impression |
+| Abonnement | Essentiel ou Pro, au mois ou à l'année, nombre de véhicules et remise, paiement MTN MoMo / Orange Money, suivi du paiement |
+
+En développement (`npm run dev`), le paiement « Simulation » est proposé : un numéro finissant par 0 échoue, les autres réussissent. En production, il n'apparaît que si `VITE_PAYMENTS_SIMULATION=true`.
+
 Couleurs sur la carte : gris brouillon, orange soumise, vert validée, rouge rejetée, violet à vérifier.
 
 ## Faire un relevé vidéo

@@ -31,6 +31,7 @@ ThemeData buildWakaTheme(Brightness brightness) {
     onSurface: dark ? WakaColors.brume : WakaColors.asphalte,
     onSurfaceVariant: dark ? const Color(0xFFB9C0BC) : WakaColors.grisRoute,
     outline: dark ? const Color(0xFF4A5450) : const Color(0xFFD9D6CC),
+    outlineVariant: dark ? const Color(0xFF4A5450) : const Color(0xFFD9D6CC),
   );
 
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: 'Inter');

@@ -40,8 +40,9 @@ void main() {
   test('annonce une seule fois, au bon moment', () {
     final e = AlertEngine(pkg([ann('v', 'virage', 2000, attributes: {'side': 'droite', 'advised_kmh': 40})]),
         const VoicePrefs());
-    expect(e.update(pk: 1000, speedKmh: 100, direction: TravelDirection.forward), isEmpty); // 1 000 m > 800
-    final a = e.update(pk: 1300, speedKmh: 100, direction: TravelDirection.forward);
+    // 95 km/h : sous la limite du tronçon (90 + tolérance), donc pas d'alerte de vitesse.
+    expect(e.update(pk: 1000, speedKmh: 95, direction: TravelDirection.forward), isEmpty); // 1 000 m > 750
+    final a = e.update(pk: 1300, speedKmh: 95, direction: TravelDirection.forward);
     expect(a.single.text, 'Virage à droite dans 700 mètres, ralentissez à 40.');
     expect(e.update(pk: 1500, speedKmh: 80, direction: TravelDirection.forward), isEmpty);
   });

@@ -20,6 +20,15 @@ class VoiceService {
     await _tts.awaitSpeakCompletion(true);
   }
 
+  /// Voix française installée sur le téléphone ?
+  Future<bool> frenchAvailable() async {
+    try {
+      return await _tts.isLanguageAvailable('fr-FR') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   bool get isMuted {
     final until = _mutedUntil;
     return until != null && DateTime.now().isBefore(until);

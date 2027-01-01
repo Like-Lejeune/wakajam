@@ -1,0 +1,54 @@
+name: APK conducteur (essais)
+
+# Produit un APK installable à chaque changement de l'application.
+# Adresse du serveur : variable de dépôt API_URL (Settings > Secrets and variables > Actions > Variables),
+# ou saisie au lancement manuel. Sans elle, l'APK vise l'émulateur et ne sert qu'à vérifier la compilation.
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/apk.yml"
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Adresse de l'API, ex. https://api.exemple.com"
+        required: false
+      paiement_app:
+        description: "Achat MoMo dans l'application (APK hors Play Store seulement)"
+        type: boolean
+        default: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      API_URL: ${{ inputs.api_url || vars.API_URL || 'http://10.0.2.2:8000' }}
+      PAIEMENT_APP: ${{ inputs.paiement_app || 'false' }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Projet Android
+        run: |
+          flutter create --project-name wakajam --org cm.wakajam --platforms android .
+          case "$API_URL" in http://*) python3 tool/prepare_android.py --http ;; *) python3 tool/prepare_android.py ;; esac
+          flutter pub get
+          dart run flutter_launcher_icons
+          cat android/app/src/main/AndroidManifest.xml
+      - name: Compiler l'APK
+        run: flutter build apk --release --dart-define=API_URL="$API_URL" --dart-define=PAIEMENT_APP="$PAIEMENT_APP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wakajam-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

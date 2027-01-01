@@ -102,6 +102,7 @@ class Feature(str, enum.Enum):
     score_conduite = "score_conduite"
     # Organisations
     tableau_de_bord_flotte = "tableau_de_bord_flotte"
+    suivi_en_direct = "suivi_en_direct"  # Flotte Pro : positions en direct, alertes au gestionnaire (à venir)
     lieux_partenaires = "lieux_partenaires"
     acces_api = "acces_api"
     rapports_donnees = "rapports_donnees"

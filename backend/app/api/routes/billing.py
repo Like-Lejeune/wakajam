@@ -3,10 +3,11 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.phone import InvalidPhone, normalize_phone, phone_variants
 from app.api.deps import get_current_user
 from app.db.base import get_db
 from app.models import Payment, Plan, Subscription, User
@@ -18,9 +19,11 @@ from app.schemas.billing import (
     EntitlementsOut,
     PaymentOut,
     PlanOut,
+    QuoteOut,
 )
+from app.services import pricing
 from app.services import entitlements as ent
-from app.services.payments import PaymentProviderError, ProviderNotAvailable, get_provider
+from app.services.payments import PaymentProviderError, ProviderNotAvailable, available_providers, get_provider
 
 router = APIRouter(tags=["billing"])
 
@@ -32,6 +35,23 @@ def list_plans(audience: PlanAudience | None = None, db: Session = Depends(get_d
     if audience:
         q = q.where(Plan.audience == audience)
     return db.scalars(q).all()
+
+
+@router.get("/plans/{code}/quote", response_model=QuoteOut)
+def quote(code: str, quantity: int = Query(default=1, ge=1, le=10000), db: Session = Depends(get_db)):
+    """Montant d'un achat avant paiement (remise de volume comprise)."""
+    plan = db.scalar(select(Plan).where(Plan.code == code, Plan.is_active.is_(True)))
+    if plan is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Offre introuvable")
+    qty = quantity if plan.per_unit else 1
+    return QuoteOut(plan_code=plan.code, quantity=qty, unit_price_xaf=plan.price_xaf,
+                    discount_percent=pricing.discount_percent(plan, qty), amount_xaf=pricing.amount_xaf(plan, qty))
+
+
+@router.get("/billing/providers", response_model=list[str])
+def providers():
+    """Moyens de paiement ouverts. Liste vide : l'application n'affiche pas l'achat."""
+    return available_providers()
 
 
 @router.get("/me/entitlements", response_model=EntitlementsOut)
@@ -96,7 +116,7 @@ def checkout(body: CheckoutIn, db: Session = Depends(get_db), user: User = Depen
 
     p = Payment(
         plan_id=plan.id, payer_user_id=user.id, organization_id=body.organization_id, quantity=quantity,
-        amount_xaf=plan.price_xaf * quantity, provider=body.provider, phone=body.phone,
+        amount_xaf=pricing.amount_xaf(plan, quantity), provider=body.provider, phone=body.phone,
         status=PaymentStatus.en_attente,
     )
     db.add(p)
@@ -111,6 +131,19 @@ def checkout(body: CheckoutIn, db: Session = Depends(get_db), user: User = Depen
     p.raw = res.raw or {}
     db.commit()
     return _payment_out(db, p, provider.instructions)
+
+
+def _verify_payer_phone(db: Session, p: Payment) -> None:
+    """Un paiement mobile money validé depuis le numéro du compte prouve qu'on détient ce numéro."""
+    payer = db.get(User, p.payer_user_id)
+    if payer is None or payer.phone_verified_at:
+        return
+    try:
+        same = normalize_phone(p.phone) in phone_variants(payer.phone)
+    except InvalidPhone:
+        same = False
+    if same:
+        payer.phone_verified_at = datetime.now(timezone.utc)
 
 
 def _refresh(db: Session, p: Payment) -> None:
@@ -129,6 +162,7 @@ def _refresh(db: Session, p: Payment) -> None:
                            organization_id=p.organization_id)
         p.status = PaymentStatus.reussi
         p.subscription_id = sub.id
+        _verify_payer_phone(db, p)
         p.completed_at = datetime.now(timezone.utc)
     elif res.status == "failed":
         p.status = PaymentStatus.echoue

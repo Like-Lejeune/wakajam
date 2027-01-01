@@ -126,3 +126,100 @@ export interface FeatureCollection {
   type: "FeatureCollection";
   features: LineFeature[];
 }
+
+// ---------- Espace flotte ----------
+
+export type MemberRole = "proprietaire" | "gestionnaire" | "chauffeur";
+
+export interface Organization {
+  id: string;
+  type: "flotte" | "assureur" | "partenaire" | "institution" | "integrateur";
+  name: string;
+  contact_phone: string | null;
+  contact_email: string | null;
+  tax_id: string | null;
+}
+
+export interface MyOrganization extends Organization {
+  role: MemberRole;
+}
+
+export interface FleetOverview {
+  organization: Organization;
+  role: MemberRole;
+  subscription: { plan_code: string; plan_name: string; quantity: number; ends_at: string; features: string[] } | null;
+  paid_vehicles: number;
+  active_vehicles: number;
+  drivers: number;
+}
+
+export interface Member {
+  user_id: string;
+  phone: string;
+  full_name: string | null;
+  role: MemberRole;
+}
+
+export interface Vehicle {
+  id: number;
+  plate: string;
+  label: string | null;
+  driver_id: string | null;
+  is_active: boolean;
+}
+
+export interface DriverReport {
+  user_id: string;
+  full_name: string | null;
+  phone: string;
+  vehicles: string[];
+  shared: boolean;
+  trips: number | null;
+  distance_km: number | null;
+  driving_hours: number | null;
+  score: number | null;
+  speeding_episodes: number | null;
+  over_speed_pct: number | null;
+  harsh_brakes: number | null;
+}
+
+export interface FleetReport {
+  month: string;
+  drivers: DriverReport[];
+  spots: { axis_id: number; axis_name: string; pk_start_km: number; pk_end_km: number; episodes: number; drivers: number }[];
+  fleet_score: number | null;
+  total_distance_km: number;
+  total_trips: number;
+}
+
+export interface Plan {
+  code: string;
+  name: string;
+  audience: "particulier" | "organisation";
+  org_type: string | null;
+  price_xaf: number;
+  per_unit: boolean;
+  unit_label: string | null;
+  period_days: number;
+  features: string[];
+}
+
+export interface Quote {
+  plan_code: string;
+  quantity: number;
+  unit_price_xaf: number;
+  discount_percent: number;
+  amount_xaf: number;
+}
+
+export interface Payment {
+  id: string;
+  plan_code: string;
+  provider: string;
+  amount_xaf: number;
+  quantity: number;
+  status: "en_attente" | "reussi" | "echoue";
+  failure_reason?: string | null;
+  instructions?: string | null;
+  subscription_ends_at?: string | null;
+}

@@ -150,6 +150,18 @@ def get_provider(name: str) -> PaymentProvider:
     raise ProviderNotAvailable(f"Fournisseur inconnu : {name}")
 
 
+def available_providers() -> list[str]:
+    """Fournisseurs réellement utilisables sur ce serveur (clés présentes, simulation autorisée)."""
+    out = []
+    for name in ("mtn_momo", "orange_money", "simulation"):
+        try:
+            get_provider(name)
+        except ProviderNotAvailable:
+            continue
+        out.append(name)
+    return out
+
+
 def override_provider(name: str, provider: PaymentProvider | None) -> None:
     if provider is None:
         _overrides.pop(name, None)

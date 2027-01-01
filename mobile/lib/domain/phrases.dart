@@ -63,6 +63,54 @@ class Phrases {
     return (note != null && note.isNotEmpty) ? '$s. $note.' : '$s.';
   }
 
+  /// Libellé court pour l'écran (« Virage dangereux », « Limite 50 »…).
+  static String shortLabel(RoadAnnotation a) {
+    final at = a.attributes;
+    switch (a.category) {
+      case 'limitation_vitesse':
+        final limit = _int(at['limit_kmh']);
+        return limit != null ? 'Limite $limit' : 'Limitation';
+      case 'virage':
+        final side = at['side'];
+        final cote = side == 'droite' ? ' à droite' : (side == 'gauche' ? ' à gauche' : '');
+        return '${at['dangerous'] == true ? 'Virage dangereux' : 'Virage'}$cote';
+      case 'pont':
+        return at['narrow'] == true ? 'Pont étroit' : 'Pont';
+      case 'village':
+        return 'Village';
+      case 'ecole':
+        return 'École';
+      case 'marche':
+        return 'Marché';
+      case 'nid_de_poule':
+        return 'Nid-de-poule';
+      case 'chaussee_degradee':
+        return 'Chaussée dégradée';
+      case 'danger':
+        final label = at['label'];
+        if (label is String && label.isNotEmpty) {
+          return label[0].toUpperCase() + label.substring(1);
+        }
+        return 'Danger';
+      case 'station_service':
+        return 'Station-service';
+      case 'aire_repos':
+        return 'Aire de repos';
+      case 'hopital':
+        return 'Hôpital';
+      case 'gendarmerie':
+        return 'Gendarmerie';
+      default:
+        return 'Point signalé';
+    }
+  }
+
+  /// Distance courte pour l'écran : « 250 m », « 1,4 km ».
+  static String shortDistance(double d) {
+    if (d >= 1000) return '${(d / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+    return '${math.max(10, (d / 10).round() * 10)} m';
+  }
+
   static String speeding(double speedKmh, int limit) =>
       'Attention, vous roulez à ${speedKmh.round()}. Limite $limit.';
 
