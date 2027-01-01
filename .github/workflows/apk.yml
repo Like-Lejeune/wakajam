@@ -2,7 +2,7 @@ name: APK conducteur (essais)
 
 # Produit un APK installable à chaque changement de l'application.
 # Adresse du serveur : variable de dépôt API_URL (Settings > Secrets and variables > Actions > Variables),
-# ou saisie au lancement manuel. Sans elle, l'APK vise l'émulateur et ne sert qu'à vérifier la compilation.
+# ou saisie au lancement manuel. Sans elle, l'APK vise le serveur de production : apiwakajam.psikalab.space.
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      API_URL: ${{ inputs.api_url || vars.API_URL || 'http://10.0.2.2:8000' }}
+      API_URL: ${{ inputs.api_url || vars.API_URL || 'https://apiwakajam.psikalab.space' }}
       PAIEMENT_APP: ${{ inputs.paiement_app || 'false' }}
     defaults:
       run:
